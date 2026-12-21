@@ -4,9 +4,9 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 
 from gold_cache import Repository
-from gold_models import Month, Report, Source, Window
+from gold_models import Month, QualityReport, Report, Source, Window
 from gold_provider import DataUnavailable
-from gold_service import EmptyWindow, export_csv, report, repository
+from gold_service import EmptyWindow, export_csv, quality_report, report, repository
 
 Months = Annotated[int, Query(ge=3, le=600)]
 
@@ -38,7 +38,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
     @app.get("/")
     def index():
         return {"service": app.title, "docs": "/docs", "openapi": "/openapi.json",
-                "source": "/api/v1/source", "report": "/api/v1/report", "csv": "/api/v1/report.csv",
+                "source": "/api/v1/source", "report": "/api/v1/report", "csv": "/api/v1/report.csv", "quality": "/api/v1/quality",
                 "limitations": "Descriptive monthly comparison, not forecasts or investment advice"}
 
     @app.get("/health")
@@ -52,6 +52,14 @@ def create_app(store: Repository | None = None) -> FastAPI:
     @app.get("/api/v1/report", response_model=Report)
     def history(query: Annotated[Window, Depends(window)], offline: bool = False):
         return read_report(query, offline)
+
+    @app.get("/api/v1/quality", response_model=QualityReport)
+    def quality(query: Annotated[Window, Depends(window)], offline: bool = False):
+        """Audit quote, adjacent-return and paired-return availability by calendar month."""
+        try:
+            return quality_report(read_data(offline), query)
+        except EmptyWindow as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.get("/api/v1/report.csv")
     def csv_export(query: Annotated[Window, Depends(window)], offline: bool = False):

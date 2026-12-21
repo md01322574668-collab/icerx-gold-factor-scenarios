@@ -76,6 +76,37 @@ class ProductChecks(unittest.TestCase):
         self.assertIn("USD per barrel", csv.text)
         self.assertIn("/api/v1/report", self.client.get("/openapi.json").json()["paths"])
 
+    def test_quality_detects_boundaries_workbook_gaps_and_missing_pairs(self):
+        ds = self.provider.ds
+        prices = {k: dict(v) for k, v in ds.prices.items()}
+        del prices["2025-03"]
+        del prices["2025-02"]["silver"]
+        self.provider.ds = ds.model_copy(update={"prices": prices})
+        response = self.client.get("/api/v1/quality?start=2024-12&end=2025-06")
+        self.assertEqual(200, response.status_code, response.text)
+        data = response.json()
+        self.assertEqual(7, data["calendar_months"])
+        self.assertEqual([{"start": "2024-12", "end": "2024-12"},
+                          {"start": "2025-05", "end": "2025-06"}], data["outside_workbook"])
+        self.assertEqual([{"start": "2025-03", "end": "2025-03"}], data["internal_workbook_gaps"])
+        self.assertEqual(3, data["assets"]["gold"]["quotes"]["available"])
+        self.assertEqual(1, data["assets"]["gold"]["adjacent_returns"]["available"])
+        self.assertEqual(2, data["assets"]["silver"]["quotes"]["available"])
+        self.assertEqual({"available": 0, "missing": [{"start": "2024-12", "end": "2025-06"}]},
+                         data["assets"]["silver"]["gold_paired_returns"])
+        self.assertEqual(1, data["assets"]["brent"]["gold_paired_returns"]["available"])
+
+    def test_quality_trailing_calendar_and_entirely_outside_windows(self):
+        trailing = self.client.get("/api/v1/quality?months=3&end=2025-04").json()
+        self.assertEqual("2025-02", trailing["requested_start"])
+        self.assertEqual(3, trailing["assets"]["gold"]["adjacent_returns"]["available"])
+        outside = self.client.get("/api/v1/quality?months=3&end=2025-12&offline=true").json()
+        self.assertEqual("offline-cache", outside["source"]["mode"])
+        self.assertEqual(0, outside["assets"]["gold"]["quotes"]["available"])
+        self.assertEqual([{"start": "2025-10", "end": "2025-12"}], outside["outside_workbook"])
+        self.assertEqual(422, self.client.get("/api/v1/quality?start=0001-01&end=2025-01").status_code)
+        self.assertEqual(422, self.client.get("/api/v1/quality?start=2025-04&end=2025-01").status_code)
+
     def test_window_preceding_return_and_partial_data(self):
         result = report(self.provider.ds, Window(start="2025-02", end="2025-02"))
         self.assertAlmostEqual(10, result.history[0].mom_pct["gold"])

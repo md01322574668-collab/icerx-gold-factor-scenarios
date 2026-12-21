@@ -29,3 +29,15 @@ small in-memory regression fixture for the change.
 
 Maintain the original published units, avoid implicit gap filling, and distinguish
 empirical reports from forecasts. For breaking JSON changes, add a new API version.
+
+## Release checklist
+
+- Run the offline suite before opening a PR. CI tests the declared Python
+  versions on Linux plus Python 3.12 on Windows.
+- Build the source distribution and wheel with `python -m build`.
+  Install the wheel in a clean environment and run `gold-factor-scenarios --help`
+  outside the checkout. CI checks this on Linux and Windows.
+- When source handling changes, use the manual **Verify** workflow to check
+  the live public source. Do not make pull-request checks depend on that service.
+- Update CHANGELOG.md for user-visible changes. Keep data units and CLI/API
+  compatibility within the current major version.

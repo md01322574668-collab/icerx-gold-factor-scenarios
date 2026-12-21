@@ -6,7 +6,7 @@ import os
 from statistics import correlation, stdev
 
 from gold_cache import Repository
-from gold_models import Dataset, Report, Window
+from gold_models import Dataset, MonthCoverage, MonthSpan, QualityReport, Report, Window
 from gold_provider import WorldBankProvider
 
 ASSETS = ("gold", "silver", "platinum", "brent")
@@ -87,3 +87,59 @@ def export_csv(result: Report) -> str:
                                  result.source.mode, result.source.workbook_sha256,
                                  result.source.source_url, result.source.downloaded_at])
     return out.getvalue()
+
+
+
+def _month_number(month: str) -> int:
+    year, mon = map(int, month.split("-"))
+    if year < 1:
+        raise EmptyWindow("Month year must be 0001 or later")
+    return (year - 1) * 12 + mon - 1
+
+
+def _format_month(number: int) -> str:
+    year, month = divmod(number, 12)
+    return f"{year + 1:04d}-{month + 1:02d}"
+
+
+def _spans(months: list[int]) -> list[MonthSpan]:
+    """Compress consecutive, ascending month indices into closed intervals."""
+    runs: list[tuple[int, int]] = []
+    for month in months:
+        if runs and month == runs[-1][1] + 1:
+            runs[-1] = (runs[-1][0], month)
+        else:
+            runs.append((month, month))
+    return [MonthSpan(start=_format_month(start), end=_format_month(end)) for start, end in runs]
+
+
+def _coverage(calendar: range, available: set[int]) -> MonthCoverage:
+    return MonthCoverage(available=len(available),
+                         missing=_spans([m for m in calendar if m not in available]))
+
+
+def quality_report(dataset: Dataset, window: Window) -> QualityReport:
+    """Audit every calendar month, independent of existing observation-window semantics."""
+    if not dataset.prices:
+        raise EmptyWindow("No World Bank observations to audit")
+    prices = {_month_number(month): row for month, row in dataset.prices.items()}
+    first, last = min(prices), max(prices)
+    end = _month_number(window.end) if window.end else last
+    start = _month_number(window.start) if window.start else end - window.months + 1
+    if start < 0 or start > end:
+        raise EmptyWindow("Requested calendar window starts before year 0001 or after its end")
+    if end - start + 1 > 1200:
+        raise EmptyWindow("Data quality windows may span at most 1,200 months")
+    calendar = range(start, end + 1)
+    quotes = {asset: {m for m in calendar if asset in prices.get(m, {})} for asset in ASSETS}
+    returns = {asset: {m for m in quotes[asset] if asset in prices.get(m - 1, {})} for asset in ASSETS}
+    return QualityReport(
+        source=dataset.source, requested_start=_format_month(start), requested_end=_format_month(end),
+        calendar_months=len(calendar), workbook_start=_format_month(first), workbook_end=_format_month(last),
+        outside_workbook=_spans([m for m in calendar if m < first or m > last]),
+        internal_workbook_gaps=_spans([m for m in calendar if first <= m <= last and m not in prices]),
+        assets={asset: {"quotes": _coverage(calendar, quotes[asset]),
+                        "adjacent_returns": _coverage(calendar, returns[asset]),
+                        "gold_paired_returns": None if asset == "gold" else _coverage(calendar, returns[asset] & returns["gold"])}
+                for asset in ASSETS},
+    )

@@ -64,3 +64,31 @@ class Report(BaseModel):
     history: list[Observation]
     correlations: dict[Asset, Relationship]
     coverage: dict[Asset, Coverage]
+
+
+class MonthSpan(BaseModel):
+    start: Month
+    end: Month
+
+
+class MonthCoverage(BaseModel):
+    available: int = Field(ge=0)
+    missing: list[MonthSpan]
+
+
+class AssetQuality(BaseModel):
+    quotes: MonthCoverage
+    adjacent_returns: MonthCoverage
+    gold_paired_returns: MonthCoverage | None = None
+
+
+class QualityReport(BaseModel):
+    source: Source
+    requested_start: Month
+    requested_end: Month
+    calendar_months: int = Field(ge=1)
+    workbook_start: Month
+    workbook_end: Month
+    outside_workbook: list[MonthSpan]
+    internal_workbook_gaps: list[MonthSpan]
+    assets: dict[Asset, AssetQuality]

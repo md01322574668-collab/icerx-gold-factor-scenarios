@@ -114,7 +114,7 @@ def main():
     from pathlib import Path
     from gold_models import Window
     from gold_provider import DataUnavailable, WorldBankProvider
-    from gold_service import export_csv, report, repository
+    from gold_service import export_csv, quality_report, report, repository
 
     p=argparse.ArgumentParser(description="World Bank gold-price and cross-commodity history")
     p.add_argument("--months", type=int, default=24)
@@ -128,15 +128,16 @@ def main():
     output=p.add_mutually_exclusive_group()
     output.add_argument("--json", action="store_true")
     output.add_argument("--csv", action="store_true")
+    output.add_argument("--quality", action="store_true", help="Export JSON calendar coverage and gap audit")
     args=p.parse_args()
     try:
         query=Window(months=args.months, start=args.start, end=args.end)
         ds=WorldBankProvider().local(args.snapshot) if args.snapshot else repository(args.cache).get(
             offline=args.offline, refresh=args.refresh)
-        data=report(ds, query)
+        data=quality_report(ds, query) if args.quality else report(ds, query)
     except (DataUnavailable, ValueError) as e:
         p.exit(2,f"Gold report failed: {e}\n")
-    if args.json:
+    if args.json or args.quality:
         print(data.model_dump_json(indent=2))
     elif args.csv:
         print(export_csv(data), end="")

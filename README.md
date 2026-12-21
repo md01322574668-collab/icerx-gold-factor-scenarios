@@ -81,3 +81,25 @@ Opaque HTTP or spreadsheet failure never creates or substitutes fictional record
 
 See [DATA.md](DATA.md) for upstream attribution, scope, and source notes.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture, testing and bug reports.
+
+## Audit coverage before comparing returns
+
+```bash
+gold-factor-scenarios --start 2025-01 --end 2025-12 --quality
+curl 'http://127.0.0.1:8000/api/v1/quality?start=2025-01&end=2025-12'
+```
+
+The audit counts calendar months, not just published observations. It separates
+dates before or after the workbook's gold-anchored range from gaps inside it.
+For each commodity it returns counts and inclusive runs of missing monthly
+quotes and adjacent returns. For each non-gold series it also reports which
+months lack a pair of adjacent returns with gold. A quote in the immediately
+preceding month can count toward a first-month return. The audit does not
+impute any data or change the original report's observation-window semantics.
+
+With no explicit start, the quality window ends at the requested end month
+or the latest available observation and covers the requested number of calendar
+months. Explicit ranges may span up to 1,200 months. An entirely out-of-range
+window returns zero available counts rather than implying the source published
+zeros. The response includes the same source, edition and cache provenance as
+the comparison report. The CLI's `--quality` flag emits JSON by itself.
