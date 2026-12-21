@@ -38,14 +38,14 @@ class WorldBankProvider:
 
     def fetch(self) -> Dataset:
         try:
-            page, _ = retrieve(PORTAL, timeout=12)
+            page, _ = retrieve(PORTAL, timeout=12, allowed_hosts={"www.worldbank.org"})
             candidates = links(page.decode("utf-8"))
         except (OSError, ValueError):
             candidates = []
         failures: list[str] = []
         for url in dict.fromkeys([*candidates[:3], KNOWN]):
             try:
-                data, meta = retrieve(url, timeout=20)
+                data, meta = retrieve(url, timeout=20, allowed_hosts={"thedocs.worldbank.org"})
                 final = urlsplit(meta["source_url"])
                 if final.scheme != "https" or final.hostname != "thedocs.worldbank.org":
                     raise ValueError("Workbook redirected outside World Bank")

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 license = "MIT"
 license-files = ["LICENSE"]
 name = "gold-factor-scenarios"
-version = "1.1.0"
+version = "2.0.0"
 authors = [{name = "Charlotte Taylor"}]
 description = "World Bank gold-price history and cross-commodity comparisons"
 readme = "README.md"
@@ -18,9 +18,16 @@ dev = ["pytest>=8,<10", "httpx>=0.27,<1"]
 
 [project.scripts]
 gold-factor-scenarios = "gold_factor_scenarios:main"
+gold-factor-compare = "gold_workbench.endpoints:cli"
+gold-factor-freeze = "gold_workbench.freeze:run"
 
 [tool.setuptools]
+include-package-data = false
+packages = ["gold_workbench"]
 py-modules = ["gold_factor_scenarios", "source_fetch", "gold_models", "gold_provider", "gold_cache", "gold_service", "gold_api"]
+
+[tool.setuptools.package-data]
+gold_workbench = ["assets/*.html", "assets/*.mjs", "assets/*.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["."]

@@ -7,6 +7,7 @@ from gold_cache import Repository
 from gold_models import Month, QualityReport, Report, Source, Window
 from gold_provider import DataUnavailable
 from gold_service import EmptyWindow, export_csv, quality_report, report, repository
+from gold_workbench.endpoints import install_workbench
 
 Months = Annotated[int, Query(ge=3, le=600)]
 
@@ -15,7 +16,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
     store = store if store is not None else repository()
     app = FastAPI(
         title="icerx Gold and Commodity Comparison",
-        version="1.0.0",
+        version="2.0.0",
         description=("Historical monthly comparables from the World Bank Pink Sheet. "
                      "Correlations are descriptive and not forecasts or trading signals."),
     )
@@ -39,6 +40,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
     def index():
         return {"service": app.title, "docs": "/docs", "openapi": "/openapi.json",
                 "source": "/api/v1/source", "report": "/api/v1/report", "csv": "/api/v1/report.csv", "quality": "/api/v1/quality",
+                "workbench": "/workbench/", "comparison": "/api/v2/compare",
                 "limitations": "Descriptive monthly comparison, not forecasts or investment advice"}
 
     @app.get("/health")
@@ -66,6 +68,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
         return Response(export_csv(read_report(query, offline)), media_type="text/csv",
                         headers={"Content-Disposition": 'attachment; filename="pink-sheet-comparison.csv"'})
 
+    install_workbench(app,store)
     return app
 
 

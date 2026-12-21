@@ -2,9 +2,74 @@
 
 Compare gold, silver, platinum and Brent crude using the World Bank's historical monthly benchmark prices. Run it as an installable CLI, call its FastAPI service from a notebook, or import a tidy CSV into a spreadsheet. No account, API key or paid data service is required. This is an independent project, not a World Bank product.
 
-**Author:** Charlotte Taylor · **Stage:** v1.0.0 · **Python:** 3.11–3.13
+**Author:** Charlotte Taylor · **Version:** 2.0.0 · **Python:** 3.11–3.13
 
-## Quick start
+[简体中文](docs/README.zh-CN.md)
+
+## Commodity Window Lab
+
+A local workbench compares two ordered historical windows of equal calendar
+length. It puts gold, silver, platinum and Brent on a common **start = 100**
+scale and makes missing observations visible before calculating paired
+monthly-return correlations. Nothing forecasts prices or generates trading
+signals.
+
+```bash
+python -m pip install .
+gold-factor-freeze              # needs internet once; records the local edition
+uvicorn gold_api:app --host 127.0.0.1 --port 8000
+```
+
+Open **[http://127.0.0.1:8000/workbench/](http://127.0.0.1:8000/workbench/)**.
+The default compares 2019 and 2022 from your prepared 2019–2025 edition.
+Edit the months, inspect the shared scales and date gaps, and download JSON
+or CSV. The workbench has no external scripts, analytics, model dependencies,
+or API credentials. After preparation the default report makes no external
+network requests. This repository and Python wheel do **not** contain any
+historical price or index observations.
+
+```bash
+gold-factor-compare --a-start 2019-01 --a-end 2019-12 --b-start 2022-01 --b-end 2022-12
+gold-factor-compare --csv > comparison.csv
+curl 'http://127.0.0.1:8000/api/v2/edition?mode=frozen'
+curl 'http://127.0.0.1:8000/api/v2/compare.csv?mode=frozen'
+```
+
+### How to read a comparison
+
+| Output | Method |
+| --- | --- |
+| Indexed levels | For each asset, divide by its first calendar month's price and multiply by 100. If that anchor is missing, the line is unavailable; it is not silently rebased to a later date. |
+| Monthly change | Uses adjacent quotes strictly inside the window. A gap stays missing and invalidates the return on either side. This is a benchmark change, not an investor's realized return. |
+| Endpoint change | Requires both endpoints and may span interior gaps. Check the coverage table alongside it. |
+| Gold correlations | Pairwise Pearson correlations are computed on the **same complete-case dates across all four assets** inside each period. Fewer than three paired dates or zero variance returns no value. Treat small samples as descriptive, not causal. |
+
+Same-length windows can still cover different calendar seasons. The workbench
+flags the World Bank's June 2025 methodology change for gold and platinum
+when the pair of windows spans that boundary. Use the workbook Description tab
+and avoid assuming a change in sourcing is a market event.
+
+### Explicit source modes
+
+- **Frozen** (default): prepares a transformed 2019–2025 excerpt locally via
+  `gold-factor-freeze`. Refreshing is an explicit command, not a background
+  download. If preparation fails, the prior validated local edition stays in place.
+- **Current**: selects the existing validated World Bank data provider/cache. It
+  can contact official World Bank HTTPS origins, and reports whether it used the
+  live workbook, a valid cache, or a stale last-known-good cache.
+- **Cache only**: uses ordinary v1 cache storage without network. Prepare it with
+  `gold-factor-scenarios --refresh --months 6 --json` if empty.
+- **Local workbook** (CLI): `gold-factor-compare --mode local-workbook --snapshot FILE.xlsx`
+  reads a workbook supplied by the operator. Its provenance is not attested.
+
+The workbench never silently swaps a missing mode for another. Set
+`GOLD_EDITION_PATH` to use the same local transformed edition across CLI and
+server processes. The edition contains the workbook acquisition time, source
+URL and SHA-256, plus a digest of the local artifact on output. A catalogue
+license is not proof of series-specific redistribution rights: see
+[DATA.md](DATA.md) for scope and provenance.
+
+## Original CLI and v1 routes
 
 ```bash
 python -m pip install .

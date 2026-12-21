@@ -6,3 +6,10 @@ dist/
 .venv/
 .env
 out/
+
+# Locally acquired upstream data / near-reversible transforms: do not commit
+*.xlsx
+*.XLSX
+pink-sheet.json
+workbench-edition*.json
+frozen-edition*.json

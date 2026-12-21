@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="A reproducible local commodity researcher using World Bank monthly benchmarks.">
+<title>Commodity Window Lab · icerx</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./workbench.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to comparison</a>
+<header class="bar">
+  <div><strong>icerx</strong> / Research workbench</div>
+  <nav aria-label="Links"><a href="../docs">API</a><a href="https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/blob/main/docs/README.zh-CN.md" lang="zh-CN">中文说明</a></nav>
+</header>
+<main id="main">
+  <section class="intro">
+    <p class="tag">RESEARCH TOOL · HISTORICAL DATA</p>
+    <h1>Commodity Window Lab</h1>
+    <p>Compare how gold, silver, platinum and Brent moved across two equally long periods. Inspect monthly price indices, coverage gaps and complete-case correlations before drawing conclusions.</p>
+  </section>
+  <form id="controls" class="panel controls">
+    <fieldset><legend>1. Source edition</legend>
+      <label>Data mode <select name="mode">
+        <option value="frozen">Locally prepared edition · no network</option>
+        <option value="current">Current edition · may reach World Bank</option>
+        <option value="cache-only">Local cache only · no network</option>
+      </select></label>
+    </fieldset>
+    <fieldset><legend>2. Earlier window</legend>
+      <label>Start <input type="month" name="a_start" value="2019-01" required></label>
+      <label>End <input type="month" name="a_end" value="2019-12" required></label>
+    </fieldset>
+    <fieldset><legend>3. Later window</legend>
+      <label>Start <input type="month" name="b_start" value="2022-01" required></label>
+      <label>End <input type="month" name="b_end" value="2022-12" required></label>
+    </fieldset>
+    <p class="rule">Windows must be ordered, non-overlapping, and span the same 3–120 calendar months.</p>
+    <button type="submit">Compare periods</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="setup" class="panel section" hidden>Prepare the offline edition by running <code>gold-factor-freeze</code> once with network access, then reload this page. The source workbook is not bundled.</p>
+  <section id="result" hidden aria-label="Comparison results">
+    <div class="head">
+      <div><p class="tag">REPRODUCIBLE COMPARISON</p><h2 id="result-title">Selected windows</h2></div>
+      <div class="links"><a id="csv">Download CSV</a><a id="json" download="icerx-comparison.json">Download JSON</a></div>
+    </div>
+    <section class="panel section" aria-labelledby="charts-title">
+      <h3 id="charts-title">Indexed levels (<span id="scale">start = 100</span>)</h3>
+      <p>Both charts use the same vertical scale. A gap means no usable price or no anchor quote, never zero.</p>
+      <ul class="legend" id="legend" aria-label="Series legend"></ul>
+      <div class="charts" id="charts"></div>
+    </section>
+    <section class="panel section" aria-labelledby="correlations-title">
+      <h3 id="correlations-title">Gold correlations with other commodities</h3>
+      <p>Computed from adjacent monthly percentage changes, using only dates present in all four series inside each period.</p>
+      <div id="correlations" class="table"></div>
+    </section>
+    <section class="panel section" aria-labelledby="coverage-title">
+      <h3 id="coverage-title">Coverage and endpoint performance</h3>
+      <p>Endpoint performance compares the last with the first quote; a valid endpoint comparison does not rule out internal gaps.</p>
+      <div id="coverage" class="table"></div>
+      <details><summary>Inspect monthly indexed levels and changes</summary><div class="table" id="observations"></div></details>
+    </section>
+    <details class="panel section" open><summary>Edition, source and limitations</summary><div id="provenance"></div></details>
+  </section>
+</main>
+<footer>Independent historical research. No forecasts, advice or live quotes. <a href="https://www.worldbank.org/en/research/commodity-markets">World Bank Pink Sheet attribution</a>.</footer>
+</body>
+</html>
