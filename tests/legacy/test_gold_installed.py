@@ -13,10 +13,19 @@ def test_installed_gold_workbench_opens_without_prepared_data(tmp_path):
         pytest.skip("Requires a non-editable install; run with ICERX_CHECK_WHEEL=1")
     script = """
 import sys
+import sysconfig
 from pathlib import Path
 from fastapi.testclient import TestClient
 import gold_api
-assert not Path(gold_api.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve())
+module_path = Path(gold_api.__file__).resolve()
+checkout = Path(sys.argv[1]).resolve()
+assert not module_path.is_relative_to(checkout / "src"), module_path
+# uv's non-editable environment may itself live inside the checkout. Assert
+# actual installation in site-packages rather than rejecting all child paths.
+assert any(
+    module_path.is_relative_to(Path(sysconfig.get_path(kind)).resolve())
+    for kind in ("purelib", "platlib")
+), module_path
 with TestClient(gold_api.app) as client:
     page = client.get("/workbench/")
     assert page.status_code == 200 and "Commodity Window Lab" in page.text
