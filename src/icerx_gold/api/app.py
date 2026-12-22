@@ -19,7 +19,7 @@ def new_app() -> FastAPI:
     """Construct the shared application, with the original local-only CORS policy."""
     app = FastAPI(
         title="icerx Gold and Commodity Comparison",
-        version="3.0.0",
+        version="3.1.0",
         description=(
             "Historical monthly comparables from the World Bank Pink Sheet. "
             "Correlations are descriptive and not forecasts or trading signals."

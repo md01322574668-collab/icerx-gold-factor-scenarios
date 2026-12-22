@@ -1,7 +1,8 @@
 # Verification and deployment
 
-The live definitions are in [`.github/workflows/`](../../.github/workflows/).
-There are no duplicate workflow templates here.
+The canonical, executable definitions are in
+[`.github/workflows/`](../../.github/workflows/). Edit those files to change
+GitHub Actions behavior. This directory is operator documentation only.
 
 * **Verify:** locked cross-platform Python matrix (Linux 3.11–3.13 and Windows
   3.12), independent lint/format/type checks, deterministic npm tests, exact
@@ -25,6 +26,11 @@ There are no duplicate workflow templates here.
   key, reports **no observed market data**, and does not commit, publish
   public market analysis, or modify Pages. A successful run does not
   represent a real market observation.
+* **Dependency maintenance:** [Dependabot](../../.github/dependabot.yml)
+  requests weekly updates for the root uv lockfile, the web npm lockfile, and
+  GitHub Actions references. Each ecosystem allows up to two open version-update
+  pull requests. Review proposed updates and run the normal verification gates
+  before merging; the configuration grants no auto-merge permission.
 
 ## Reproduce locally
 
@@ -42,3 +48,9 @@ uv run --no-sync python scripts/generate_example_brief.py --output out/brief-exa
 
 Docker and Chromium must be installed for their local opt-in checks.
 The example script refuses to overwrite an existing output directory.
+
+The fourth canonical workflow, [Release GoldMind](../../.github/workflows/release.yml),
+reuses Verify for stable tag publication and validation-only manual dispatch.
+See the [release runbook](../../docs/release-automation.md). The weekday example
+artifact includes a no-sample prospective scorecard and never registers or
+publishes simulated prices as observed results.

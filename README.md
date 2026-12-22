@@ -15,6 +15,8 @@ scenarios and bilingual evidence review in a local workspace.
 
 [Live demo](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [Usage](docs/usage.md) · [Data & methodology](DATA.md) · [MCP](docs/mcp-distribution.md)
 
+**[Prospective scorecard](docs/scorecard.md)** · 30-day evaluation · 0 public scored observations.
+
 ![GoldMind interactive scenario terminal](docs/assets/goldmind-demo.webp)
 
 ## Quick start
@@ -22,7 +24,7 @@ scenarios and bilingual evidence review in a local workspace.
 Try the browser demo or run the version-pinned local API and CLI using [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```bash
-uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0' goldmind serve
+uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0' goldmind serve
 ```
 
 [API documentation](http://127.0.0.1:8000/docs) · [Historical workbench](http://127.0.0.1:8000/workbench/).
@@ -45,6 +47,7 @@ also covers Python environments and local frontend development.
 | Macro context | Real yields, broad USD, breakeven inflation, geopolitical-risk proxy and CFTC gold positioning, with provider provenance. |
 | Scenario laboratory | Seeded Monte Carlo path quantiles, contribution charts and adjustable assumptions. |
 | Research committee | Quantitative anchor, context, opposing cases and strategist; English and Chinese reports. |
+| Prospective evaluation | Registered dated scenarios scored against matched realized observations: MAPE, interval coverage and direction. |
 | Edition archive | Content-addressed SQLite scenario editions, comparison, export and resumable research streams. |
 | Integration | FastAPI, Typer CLI, local FastMCP stdio and TypeScript web terminal. |
 
@@ -63,7 +66,7 @@ Add to Claude Desktop or Cursor (requires uv); the first run resolves dependenci
       "command": "uvx",
       "args": [
         "--from",
-        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0",
+        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0",
         "goldmind-mcp"
       ]
     }
@@ -97,6 +100,6 @@ flowchart LR
 ## Documentation
 
 [Usage](docs/usage.md) · [Historical workbench](docs/historical-workbench.md) · [Data methodology](DATA.md)
-· [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md).
+· [Scorecard methodology](docs/scorecard.md) · [Security](SECURITY.md) · [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md).
 
 **MIT License** · Charlotte Taylor · icerx

@@ -27,6 +27,8 @@ API integration or the demo.
 | `src/icerx_gold/api/`, `cli/`, `mcp/` | Delivery interfaces |
 | `src/icerx_gold/_legacy/`, `tests/legacy/` | Historical workbench and compatibility tests |
 | `web/src/` | TypeScript state, clients, components and charts |
+| `docs/` | User guides and public web assets |
+| `docs/reviews/` | Version-specific engineering reviews |
 
 Add new factors or data providers through explicit registration. Preserve
 source units, time windows and provenance. Use the existing domain contracts;
@@ -39,12 +41,20 @@ small synthetic examples with a known expected result.
   Linux and 3.12 on Windows.
 - Build wheel and sdist; exercise installed `goldmind` and legacy commands
   outside the checkout, including MCP and the historical workbench.
-- Use the manual Verify live-source smoke test for changes in source handling.
+- For source-handling changes, run the appropriate opt-in provider checks
+  with authorized sources and record the actual results.
 - Rebuild the static demo and check the committed artifact against a clean build.
-- Update [CHANGELOG.md](CHANGELOG.md) and separate technical documentation.
+- Update [CHANGELOG.md](CHANGELOG.md), current user guides and any
+  version-specific [engineering review](docs/reviews/README.md).
+- Review Dependabot proposals through the same CI gates as other changes;
+  dependency update pull requests are not automatically merged by this
+  configuration.
 - Keep raw upstream workbooks, local editions, private logs, credentials and
   personal file paths out of repository content and issue attachments.
 
 Bug reports should include the input mode, command, error message and relevant
 provenance fields. For visual walkthroughs, use an explicitly labelled scenario
 or data whose redistribution rights have been verified.
+
+For security vulnerabilities, follow [the security policy](SECURITY.md)
+instead of posting sensitive details in a public issue.

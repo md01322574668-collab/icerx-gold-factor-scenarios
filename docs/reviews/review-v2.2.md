@@ -1,5 +1,7 @@
 # GoldMind 2.2 engineering review
 
+Historical record for v2.2; later releases supersede its delivery status.
+
 This record tracks implementation decisions and verification scope separately
 from the product overview and the user-facing usage guide.
 
@@ -37,5 +39,5 @@ from the product overview and the user-facing usage guide.
   a new run. For durable single-worker SQLite retention, interrupted computations
   are reported as interrupted rather than being recreated after restart.
 
-See [CHANGELOG](../CHANGELOG.md) for version history and [usage](usage.md)
+See [CHANGELOG](../../CHANGELOG.md) for version history and [usage](../usage.md)
 for operator settings, commands and protocol details.

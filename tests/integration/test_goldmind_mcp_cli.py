@@ -133,6 +133,7 @@ def test_stdio_mcp_official_client_scoped_read_only(tmp_path):
                         "list_editions",
                         "compare_editions",
                         "research",
+                        "get_forecast_accuracy_scorecard",
                     }
                     scenarios = await session.call_tool(
                         "simulate_scenario",
@@ -157,6 +158,14 @@ def test_stdio_mcp_official_client_scoped_read_only(tmp_path):
                     )
                     assert not comp.isError
                     assert comp.structuredContent["same_basis"]
+                    scorecard = await session.call_tool("get_forecast_accuracy_scorecard", {})
+                    assert not scorecard.isError
+                    assert scorecard.structuredContent["sample_count"] == 0
+                    assert scorecard.structuredContent["mape_pct"] is None
+                    invalid_horizon = await session.call_tool(
+                        "get_forecast_accuracy_scorecard", {"horizon": "31d"}
+                    )
+                    assert invalid_horizon.isError
                     invalid = await session.call_tool("simulate_scenario", {"request": {"paths": 1_000_000}})
                     assert invalid.isError
                     research = await session.call_tool(

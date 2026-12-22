@@ -108,7 +108,7 @@ export function mountScenarioLab(store:Store){
       drawFan=native.priceFanChart();drawWaterfall=native.factorWaterfall();
     }else{
       try{
-        const [fan,waterfall]=await Promise.all([import('./PriceFanChart.js'),import('./FactorWaterfall.js')]);
+        const [fan,waterfall]=await Promise.all([import('./connected/PriceFanChart.js'),import('./connected/FactorWaterfall.js')]);
         drawFan=fan.priceFanChart();drawWaterfall=waterfall.factorWaterfall();
       }catch{
         const native=await import('./NativeCharts.js');

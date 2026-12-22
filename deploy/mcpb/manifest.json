@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "goldmind",
   "display_name": "GoldMind",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Local hypothetical gold scenarios, evidence briefs and edition comparison.",
   "author": {"name": "Charlotte Taylor", "url": "https://github.com/md01322574668-collab"},
   "repository": {"type": "git", "url": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git"},
@@ -19,7 +19,8 @@
     {"name": "simulate_scenario", "description": "Compute a seeded hypothetical scenario."},
     {"name": "list_editions", "description": "Read local edition metadata."},
     {"name": "compare_editions", "description": "Compare stored scenario editions."},
-    {"name": "research", "description": "Generate a deterministic evidence brief in English or Chinese."}
+    {"name": "research", "description": "Generate a deterministic evidence brief in English or Chinese."},
+    {"name": "get_forecast_accuracy_scorecard", "description": "Read the operator-configured prospective scenario scorecard, not verified forecast skill."}
   ],
   "compatibility": {
     "platforms": ["darwin", "win32", "linux"],

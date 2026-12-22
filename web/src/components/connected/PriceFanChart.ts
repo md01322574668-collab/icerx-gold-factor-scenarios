@@ -1,6 +1,7 @@
-import type {Simulation} from '../model.js';
-import {fmt} from '../model.js';
-import {byId,button,table} from '../view.js';
+import type {Simulation} from '../../model.js';
+import {fmt} from '../../model.js';
+import {byId,button,table} from '../../view.js';
+import {FAN_HEADERS,fanTable} from '../chartData.js';
 import {font, gridColor, highlight, hoveredIndex, mount, muted} from './charts.js';
 
 export function priceFanChart() {
@@ -41,7 +42,6 @@ export function priceFanChart() {
         {name:'Median',type:'line',data:sim.fan.map(p=>p.p50),symbol:'none',z:5,lineStyle:{color:highlight,width:2.4}},
       ],
     },{notMerge:true});
-    table(byId('fan-table'),['Month','P05','P25','P50','P75','P95'],
-        sim.fan.map(p=>[String(p.month),...[p.p05,p.p25,p.p50,p.p75,p.p95].map(v=>fmt.format(v))]));
+    table(byId('fan-table'),FAN_HEADERS,fanTable(sim));
   };
 }

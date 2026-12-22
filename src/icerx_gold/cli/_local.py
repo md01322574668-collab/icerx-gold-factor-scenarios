@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import sqlite3
 from pathlib import Path
 
 MAX_INPUT_BYTES = 2 * 1024 * 1024
@@ -31,16 +30,13 @@ def read_json_bytes(path: Path) -> bytes:
 
 
 def open_edition_store(override: str | Path | None = None, *, read_only: bool = False):
+    from icerx_gold.infrastructure.storage import SQLiteRepository
     from icerx_gold.scenarios.editions import EditionStore
 
-    if not read_only:
-        return EditionStore(edition_path(override))
+    path = edition_path(override)
+    return EditionStore(path, repository=SQLiteRepository(path, read_only=read_only))
 
-    class ReadOnlyEditions(EditionStore):
-        def _db(self):
-            # Reuse the archive verification/comparison logic, but make SQLite reject writes.
-            connection = sqlite3.connect(self.path.absolute().as_uri() + "?mode=ro", uri=True, timeout=3)
-            connection.row_factory = sqlite3.Row
-            return connection
 
-    return ReadOnlyEditions(edition_path(override))
+def scorecard_observations_path(override: str | Path | None = None) -> Path | None:
+    configured = override or os.environ.get("ICERX_GOLD_SCORECARD_OBSERVATIONS")
+    return Path(configured).expanduser() if configured else None

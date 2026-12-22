@@ -16,3 +16,15 @@
 .fan{height:clamp(230px,29vw,325px);min-width:0}.waterfall{height:194px;min-width:0;margin:.6rem 0}.chart-actions{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.25rem}.chart-actions button{font-size:.65rem;padding:.3rem .5rem}.fan svg,.waterfall svg{outline-offset:-2px}.fan svg{max-height:none}
 
 .native-chart-tip{position:absolute;z-index:2;pointer-events:none;max-width:calc(100% - 4px);background:#20211a;color:#f1ede3;border:1px solid #625539;border-radius:.28rem;padding:.36rem .48rem;font:11px/1.42 var(--mono);box-shadow:0 3px 10px #0005}.native-chart-tip strong{display:block;color:var(--gold)}.fan,.waterfall{position:relative}.fan svg,.waterfall svg{display:block;width:100%;height:100%}
+
+.scorecard{margin-bottom:12px;padding:13px 16px;background:#1a1b17}
+.scorecard-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:.7rem}
+.scorecard-heading .eyebrow{margin-bottom:.28rem}
+.scorecard-status{margin:.65rem 0 .55rem;color:#f4d899;font-size:.82rem;font-weight:600}
+.scorecard-note{margin:.35rem 0;overflow-wrap:anywhere}
+.scorecard-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:0 0 .65rem}
+.scorecard-grid>div{border:1px solid var(--line);border-radius:.35rem;padding:.48rem .6rem;background:#151713;min-width:0}
+.scorecard-grid dt{font-size:.68rem;color:var(--mute);line-height:1.35}
+.scorecard-grid dd{font:600 .98rem/1.35 var(--mono);color:#f7e1ad;margin:.2rem 0 0;overflow-wrap:anywhere}
+.scorecard-details{margin-top:.5rem;padding-top:.45rem}
+@media(max-width:530px){.scorecard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.scorecard{padding:12px}.scorecard-heading .tag{margin-top:.15rem}.scorecard-grid dt{font-size:.65rem}}

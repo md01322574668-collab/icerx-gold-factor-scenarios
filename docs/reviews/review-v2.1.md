@@ -1,5 +1,7 @@
 # GoldMind 2.1: review-to-implementation matrix
 
+Historical record for v2.1; later releases supersede its delivery status.
+
 This record tracks the technical recommendations and the deliberately bounded
 implementation. It is not a claim of forecast accuracy, investment performance,
 community popularity, or paid AI access.

@@ -3,7 +3,9 @@
  * Both render the same typed Simulation and expose the full underlying tables.
  */
 import type {FanPoint,Simulation} from '../model.js';
-import {factorLabel,fmt,impact,sign} from '../model.js';
+import {fmt,sign} from '../model.js';
+import {FAN_HEADERS,fanTable,WATERFALL_HEADERS,waterfallRows,waterfallTable} from './chartData.js';
+import type {WaterfallStep} from './chartData.js';
 import {byId,button,table} from '../view.js';
 
 const NS='http://www.w3.org/2000/svg';
@@ -45,9 +47,8 @@ function resize(target:HTMLElement,draw:()=>void){
   });
   observer.observe(target);
 }
-type Step={label:string;from:number;to:number;effect:number;total:boolean};
 export function priceFanChart(){
-  const target=byId('fan');
+  const target=byId('fan');target.dataset.renderEngine='native';
   let sim:Simulation|undefined,first=0,last=0;
   function draw(){
     if(!sim||!target.clientWidth||!target.clientHeight)return;
@@ -105,14 +106,13 @@ export function priceFanChart(){
   resize(target,draw);
   return (value:Simulation)=>{
     sim=value;first=0;last=value.fan.length-1;
-    table(byId('fan-table'),['Month','P05','P25','P50','P75','P95'],
-      value.fan.map(p=>[String(p.month),...[p.p05,p.p25,p.p50,p.p75,p.p95].map(v=>fmt.format(v))]));
+    table(byId('fan-table'),FAN_HEADERS,fanTable(value));
     draw();
   };
 }
 export function factorWaterfall(){
-  const target=byId('contributions');
-  let rows:Step[]=[];
+  const target=byId('contributions');target.dataset.renderEngine='native';
+  let rows:WaterfallStep[]=[];
   function draw(){
     if(!rows.length||!target.clientWidth||!target.clientHeight)return;
     const {w,h,plot,tip}=stage(target),left=w<300?83:100,right=w-13,top=8,bottom=h-25;
@@ -146,16 +146,8 @@ export function factorWaterfall(){
   }
   resize(target,draw);
   return (sim:Simulation)=>{
-    const initial=sim.request.annual_drift_pct;
-    rows=[{label:'Baseline',from:0,to:initial,effect:initial,total:true}];
-    let drift=initial;
-    for(const factor of sim.request.factors){
-      const effect=impact(factor);
-      rows.push({label:factorLabel(factor.name),from:drift,to:drift+effect,effect,total:false});drift+=effect;
-    }
-    rows.push({label:'Effective drift',from:0,to:drift,effect:drift,total:true});
-    table(byId('contributions-table'),['Step','From','To','Effect (pp)'],
-      rows.map(row=>[row.label,sign(row.from,2)+'%',sign(row.to,2)+'%',sign(row.effect,2)]));
+    rows=waterfallRows(sim);
+    table(byId('contributions-table'),WATERFALL_HEADERS,waterfallTable(rows));
     draw();
   };
 }

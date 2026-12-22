@@ -95,6 +95,11 @@ source or make a live exchange-price feed. The World Bank workbench is separate.
 
 
 
+### Prospective scenario scorecard
+
+Register eligible dated scenarios before their target and score them against a
+matching observed price series. See [scorecard methodology and CLI](scorecard.md).
+
 ### MCP local integration
 
 ```bash

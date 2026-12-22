@@ -7,13 +7,13 @@
     "url": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios",
     "source": "github"
   },
-  "version": "3.0.0",
+  "version": "3.1.0",
   "websiteUrl": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/download/v3.0.0/goldmind-3.0.0.mcpb",
-      "fileSha256": "b69cc947c050d53f51c75eeec584b149813654e33db3fbe8672929c899f3713b",
+      "identifier": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/download/v3.1.0/goldmind-3.1.0.mcpb",
+      "fileSha256": "31fdb666d7246081188ca3b785d27435f0bb737e00c32c7c89ee99c7a72541bf",
       "transport": {
         "type": "stdio"
       }

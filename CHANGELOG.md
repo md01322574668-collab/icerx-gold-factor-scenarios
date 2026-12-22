@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.0
+
+- Prospective scenario scorecard with registered vintages, consistent observed price series, and transparent sample coverage; CLI and MCP query support.
+- Lightweight public scorecard status alongside the native interactive terminal.
+- Tag-triggered release engineering for verified build artifacts, GHCR images and opt-in trusted PyPI publishing.
+- Private vulnerability reporting guidance, bounded dependency maintenance and separated review archives.
+
 ## 3.0.0
 
 - Modular FastAPI routers, explicit dependencies, readiness and bounded historical observations.

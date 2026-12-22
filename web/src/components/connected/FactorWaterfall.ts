@@ -1,22 +1,14 @@
 import type {CustomSeriesOption} from 'echarts/charts';
-import {factorLabel,impact,sign} from '../model.js';
-import type {Simulation} from '../model.js';
-import {byId,table} from '../view.js';
+import {sign} from '../../model.js';
+import {waterfallRows,WATERFALL_HEADERS,waterfallTable} from '../chartData.js';
+import type {Simulation} from '../../model.js';
+import {byId,table} from '../../view.js';
 import {font,gridColor,highlight,hoveredIndex,mount,muted} from './charts.js';
 
-type Step={label:string;from:number;to:number;effect:number;total:boolean};
 export function factorWaterfall(){
   const chart=mount(byId('contributions'));
   return (sim:Simulation)=>{
-    const initial=sim.request.annual_drift_pct;
-    const rows:Step[]=[{label:'Baseline',from:0,to:initial,effect:initial,total:true}];
-    let drift=initial;
-    for(const factor of sim.request.factors){
-      const effect=impact(factor);
-      rows.push({label:factorLabel(factor.name),from:drift,to:drift+effect,effect,total:false});
-      drift+=effect;
-    }
-    rows.push({label:'Effective drift',from:0,to:drift,effect:drift,total:true});
+    const rows=waterfallRows(sim);
     const renderItem:NonNullable<CustomSeriesOption["renderItem"]>=(_params,api)=>{
       const i=Number(api.value(0)),from=Number(api.value(1)),to=Number(api.value(2));
       const a=api.coord([from,i]),b=api.coord([to,i]);
@@ -42,7 +34,6 @@ export function factorWaterfall(){
         }},
       series:[{type:'custom',renderItem,encode:{x:[1,2],y:0},data:rows.map((r,i)=>[i,r.from,r.to])}],
     },{notMerge:true});
-    table(byId('contributions-table'),['Step','From','To','Effect (pp)'],
-        rows.map(row=>[row.label,sign(row.from,2)+'%',sign(row.to,2)+'%',sign(row.effect,2)]));
+    table(byId('contributions-table'),WATERFALL_HEADERS,waterfallTable(rows));
   };
 }

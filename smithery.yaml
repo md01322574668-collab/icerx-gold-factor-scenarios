@@ -9,5 +9,5 @@ startCommand:
   commandFunction: |-
     () => ({
       command: "uvx",
-      args: ["--from", "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0", "goldmind-mcp"]
+      args: ["--from", "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0", "goldmind-mcp"]
     })

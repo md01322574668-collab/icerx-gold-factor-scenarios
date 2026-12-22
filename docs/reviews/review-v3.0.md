@@ -1,5 +1,7 @@
 # GoldMind 3.0 engineering review
 
+Historical record for v3.0; later releases supersede its delivery status.
+
 The product overview is maintained separately in the bilingual README. This record
 maps the published changes to the V2.2 review and documents evidence boundaries.
 
@@ -17,7 +19,7 @@ maps the published changes to the V2.2 review and documents evidence boundaries.
 
 - Local regression: 128 passed with four optional host gates skipped; 87.63% statement coverage; Ruff, style and mypy pass.
 - Local actual Chromium static and connected API interaction tests pass, including language switching, no API traffic in static mode, chart controls and accessibility. Static reproduction and bundle integrity gates pass.
-- Actual public-source API check on December 22, 2026 (no FRED key): AI-GPR latest available observation November 30, 2026, value 136.52; CFTC latest position report December 16, 2026, managed-money net/open interest 29.264674%. These are observation dates, not today's live values; see [DATA](../DATA.md).
+- Actual public-source API check on December 22, 2026 (no FRED key): AI-GPR latest available observation November 30, 2026, value 136.52; CFTC latest position report December 16, 2026, managed-money net/open interest 29.264674%. These are observation dates, not today's live values; see [DATA](../../DATA.md).
 - Official news metadata retrieval successfully queried Fed and FCDO; zero recent Fed items and four FCDO update records in the bounded 72-hour window. Counts are a test observation, not a standing forecast or sentiment classifier.
 - Factor direction and rolling statistics are descriptive; the review's fixed weights and calibrated probability request are not estimated from evidence. The scenario engine continues to use explicit operator assumptions, never inferred forecasts. Not a trading or recommendation system.
 - The weekday workflow yields an explicitly hypothetical run manifest and reports as temporary CI artifacts, not a daily market report, a public financial recommendation, automated Git commits, or a hidden paid model call. A holiday-aware market calendar, dated market observations, legal data rights and editorial policy would be required for actual market reporting.

@@ -87,6 +87,24 @@ def generate(output: Path) -> None:
         "news feed, or external model. No trading recommendation.\n\n" + report,
         encoding="utf-8",
     )
+    # A deterministic example is ineligible for prospective scoring. Produce
+    # a truthful empty status beside it, without market inputs or a registration.
+    scorecard_path = output / "scorecard.json"
+    _run_cli(
+        ["evaluate", "--horizon", "30d", "--store", str(output / "editions.sqlite3"), "--json"],
+        scorecard_path,
+    )
+    scorecard = json.loads(scorecard_path.read_text(encoding="utf-8"))
+    if (
+        scorecard["status"] != "no_scored_observations"
+        or scorecard["sample_count"] != 0
+        or scorecard["registered_count"] != 0
+        or any(
+            scorecard[key] is not None
+            for key in ("mape_pct", "interval_coverage_pct", "directional_accuracy_pct")
+        )
+    ):
+        raise ValueError("Illustrative scenarios are not eligible for prospective scorecard metrics.")
     manifest = {
         "kind": "hypothetical_scenario_example",
         "generated_at_utc": datetime.now(UTC).isoformat(),

@@ -78,11 +78,19 @@ class SQLiteRepository(BaseSnapshotRepository, BaseCheckpointRepository):
     timeout independently of immutable archive reads.
     """
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, read_only: bool = False):
         self.path = Path(path)
+        self.read_only = read_only
+
+    def _snapshot_db(self) -> sqlite3.Connection:
+        if not self.read_only:
+            return open_edition_db(self.path)
+        conn = sqlite3.connect(self.path.absolute().as_uri() + "?mode=ro", uri=True, timeout=3)
+        conn.row_factory = sqlite3.Row
+        return conn
 
     def insert_snapshot(self, record: SnapshotRecord) -> None:
-        with closing(open_edition_db(self.path)) as db, db:
+        with closing(self._snapshot_db()) as db, db:
             db.execute(
                 """INSERT OR IGNORE INTO scenario_editions
                 (edition_id,content_sha256,created_at,mode,run_sha256,payload)
@@ -97,10 +105,19 @@ class SQLiteRepository(BaseSnapshotRepository, BaseCheckpointRepository):
                 ),
             )
 
+    @staticmethod
+    def _has_table(db: sqlite3.Connection, name: str) -> bool:
+        return (
+            db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone()
+            is not None
+        )
+
     def list_snapshots(self, limit: int) -> list[dict[str, Any]]:
         if not self.path.exists():
             return []
-        with closing(open_edition_db(self.path)) as db:
+        with closing(self._snapshot_db()) as db:
+            if self.read_only and not self._has_table(db, "scenario_editions"):
+                return []
             rows = db.execute(
                 """SELECT edition_id,content_sha256,created_at,mode,run_sha256
                 FROM scenario_editions ORDER BY created_at DESC,edition_id DESC LIMIT ?""",
@@ -111,7 +128,9 @@ class SQLiteRepository(BaseSnapshotRepository, BaseCheckpointRepository):
     def read_snapshot(self, edition_id: str, max_bytes: int) -> dict[str, Any] | None:
         if not self.path.exists():
             return None
-        with closing(open_edition_db(self.path)) as db:
+        with closing(self._snapshot_db()) as db:
+            if self.read_only and not self._has_table(db, "scenario_editions"):
+                return None
             row = db.execute(
                 """SELECT edition_id,content_sha256,created_at,mode,run_sha256,
                 CASE WHEN length(payload)<=? THEN payload END AS payload
@@ -120,7 +139,48 @@ class SQLiteRepository(BaseSnapshotRepository, BaseCheckpointRepository):
             ).fetchone()
         return None if row is None else dict(row)
 
+    def insert_forecast(
+        self,
+        registration_sha256: str,
+        cohort_sha256: str,
+        origin_date: str,
+        horizon_days: int,
+        payload: bytes,
+    ) -> None:
+        if len(payload) > 16 * 1024:
+            raise ValueError("Forecast registration exceeds its storage budget.")
+        with closing(self._snapshot_db()) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS forecast_registrations (
+                registration_sha256 TEXT PRIMARY KEY,
+                cohort_sha256 TEXT NOT NULL, origin_date TEXT NOT NULL,
+                horizon_days INTEGER NOT NULL, payload BLOB NOT NULL,
+                UNIQUE (cohort_sha256, origin_date, horizon_days)
+            ) WITHOUT ROWID""")
+            db.execute(
+                "INSERT INTO forecast_registrations VALUES (?,?,?,?,?)",
+                (registration_sha256, cohort_sha256, origin_date, horizon_days, payload),
+            )
+
+    def read_forecasts(self, horizon_days: int, limit: int) -> list[dict[str, Any]]:
+        if not self.path.exists():
+            return []
+        with closing(self._snapshot_db()) as db:
+            if not self._has_table(db, "forecast_registrations"):
+                return []
+            rows = db.execute(
+                """SELECT registration_sha256, cohort_sha256, origin_date, horizon_days,
+                CASE WHEN length(payload)<=16384 THEN payload END AS payload
+                FROM forecast_registrations WHERE horizon_days=?
+                ORDER BY origin_date,cohort_sha256 LIMIT ?""",
+                (horizon_days, limit + 1),
+            ).fetchall()
+            if len(rows) > limit:
+                raise ValueError("Forecast archive exceeds the bounded scoring cohort limit.")
+            return [dict(row) for row in rows]
+
     def _checkpoint_db(self) -> sqlite3.Connection:
+        if self.read_only:
+            raise ValueError("A read-only repository cannot manage checkpoints.")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(self.path, timeout=0.25)
         try:

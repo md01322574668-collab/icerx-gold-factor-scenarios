@@ -14,6 +14,8 @@
 
 [在线演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [使用指南](usage.md) · [数据及方法](../DATA.md) · [MCP](mcp-distribution.md)
 
+**[事后评分方法](scorecard.md)** · 30 天评估 · 尚无已评分的公开样本。
+
 ![GoldMind 情景研究终端交互演示](assets/goldmind-demo.webp)
 
 ## 快速开始
@@ -21,7 +23,7 @@
 直接体验在线演示，或安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 后运行固定版本的本地 API 和命令行：
 
 ```bash
-uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0' goldmind serve
+uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0' goldmind serve
 ```
 
 [API 文档](http://127.0.0.1:8000/docs) · [历史商品工作台](http://127.0.0.1:8000/workbench/)。
@@ -43,6 +45,7 @@ docker compose up --build
 | 宏观环境 | 实际利率、广义美元、盈亏平衡通胀、地缘风险代理指标与 CFTC 黄金持仓，保留数据来源。 |
 | 情景沙盘 | 固定随机种子的蒙特卡洛路径分位数、贡献图及参数调节。 |
 | 研究委员会 | 量化锚定、上下文、多空审议和综合策略，支持中英文报告。 |
+| 前瞻情景评估 | 对预先登记的情景匹配事后实际观测，计算 MAPE、区间覆盖率及方向命中率。 |
 | 版本归档 | SQLite 内容哈希存储、版本比较、导出及研究流续接。 |
 | 系统接入 | FastAPI、Typer CLI、本地 FastMCP stdio 与 TypeScript 网页终端。 |
 
@@ -60,7 +63,7 @@ docker compose up --build
       "command": "uvx",
       "args": [
         "--from",
-        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0",
+        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0",
         "goldmind-mcp"
       ]
     }
@@ -94,6 +97,6 @@ flowchart LR
 ## 文档导航
 
 [使用指南](usage.md) · [历史商品研究工作台](historical-workbench.zh-CN.md) · [数据及方法](../DATA.md)
-· [兼容与迁移](compatibility.md) · [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)。
+· [评分方法](scorecard.md) · [安全规范](../SECURITY.md) · [兼容与迁移](compatibility.md) · [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)。
 
 **MIT License** · Charlotte Taylor · icerx

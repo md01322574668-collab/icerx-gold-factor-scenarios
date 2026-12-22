@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="dark">
   <meta name="description" content="GoldMind is a transparent, local-first sandbox for testing hypothetical macro assumptions.">
   <title>GoldMind · Macro Research Terminal</title>
-  <script type="module" crossorigin src="./assets/index-BWhEYvjr.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D1frh0j2.css">
+  <script type="module" crossorigin src="./assets/index-fHCxBk3k.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CnZxPVRd.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to workspace</a>
   <header class="mast">
     <a class="brand" href="#" aria-label="GoldMind home"><span class="mark" aria-hidden="true">◈</span> GoldMind</a>
-    <div class="mast-title">MACRO RESEARCH TERMINAL <span> / V3</span></div>
+    <div class="mast-title">MACRO RESEARCH TERMINAL <span> / V3.1</span></div>
     <div class="mast-right">
       <label for="mode" class="sr">Data and computation mode</label>
       <select id="mode">
@@ -45,6 +45,27 @@
           <div class="stat"><span>ANNUAL MODEL DRIFT</span><strong id="drift">—</strong><small>Baseline plus factor effects</small></div>
           <div class="stat"><span>P05 – P95 BAND</span><strong id="band">—</strong><small>Simulated terminal interval</small></div>
         </div>
+        <article class="card scorecard" aria-labelledby="scorecard-title">
+          <div class="scorecard-heading">
+            <div><p class="eyebrow">PROSPECTIVE EVALUATION</p><h2 id="scorecard-title">Forecast accuracy scorecard</h2>
+              <p class="muted small scorecard-note">Public research snapshot · operator-assumption scenarios only</p>
+              <p id="scorecard-as-of" class="muted small scorecard-note"></p></div>
+            <span id="scorecard-horizon" class="tag">30d target</span>
+          </div>
+          <p id="scorecard-status" class="scorecard-status" role="status">Public scorecard unavailable</p>
+          <dl class="scorecard-grid">
+            <div><dt>Scored observations</dt><dd id="scorecard-count">—</dd></div>
+            <div><dt>MAPE</dt><dd id="scorecard-mape">—</dd></div>
+            <div><dt>90% band coverage</dt><dd id="scorecard-coverage">—</dd></div>
+            <div><dt>Direction match</dt><dd id="scorecard-direction">—</dd></div>
+          </dl>
+          <p id="scorecard-counts" class="muted small scorecard-note"></p>
+          <details class="scorecard-details"><summary>How this is measured</summary>
+            <p class="muted">Only prospectively registered scenarios with a matching realized target observation qualify. A dash means unmeasured or not reported, not 0%. Coverage describes the simulated interval, not calibrated confidence.</p>
+            <ul id="scorecard-limitations" class="checklist"></ul>
+            <div id="scorecard-cohorts" class="table-scroll" hidden></div>
+          </details>
+        </article>
         <div class="lab-grid">
           <article class="card chart">
             <div class="card-title"><div><p class="eyebrow">DISTRIBUTION</p><h2>Scenario fan</h2></div><span id="chart-mode" class="tag">Local simulation</span></div>

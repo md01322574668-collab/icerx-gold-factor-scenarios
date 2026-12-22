@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { accessSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { accessSync, createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { dirname, extname, resolve, sep } from 'node:path';
@@ -18,6 +18,8 @@ function browserPath(){
   return undefined;
 }
 const executablePath=browserPath();
+const publicScorecard=JSON.parse(readFileSync(new URL('../src/scorecard.json',import.meta.url),'utf8'));
+const percent=value=>value===null?'—':new Intl.NumberFormat('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}).format(value)+'%';
 
 async function workspace(t,backend) {
   t.assert.ok(statSync(root).isDirectory(),'Run npm run build first.');
@@ -47,20 +49,34 @@ async function workspace(t,backend) {
   const page=await browser.newPage({viewport:{width:320,height:844}});
   const errors=[];page.on('pageerror',err=>errors.push(err.message));
   const origin='http://127.0.0.1:'+server.address().port;
+  const initialRequests=[];page.on('request',r=>initialRequests.push(r.url()));
   await page.goto(origin+'/goldmind/');
   assert.deepEqual(errors,[]);
-  return {page,errors};
+  return {page,errors,initialRequests,origin};
 }
 
 test('mobile offline workspace adjusts assumptions, freezes, compares and emits a deterministic brief without API traffic',
   {skip:!executablePath},async t=>{
-    const {page,errors}=await workspace(t);const requests=[];
+    const {page,errors,initialRequests,origin}=await workspace(t);const requests=[];
     page.on('request',r=>requests.push(r.url()));
+    const scoreStatus=publicScorecard.sample_count===0?'No scored observations':'Scored observations available';
+    await page.locator('#scorecard-status').filter({hasText:scoreStatus}).waitFor();
+    assert.equal(await page.locator('#scorecard-count').textContent(),String(publicScorecard.sample_count));
+    assert.equal(await page.locator('#scorecard-mape').textContent(),percent(publicScorecard.mape_pct));
+    assert.equal(await page.locator('#scorecard-coverage').textContent(),percent(publicScorecard.interval_coverage_pct));
+    assert.equal(await page.locator('#scorecard-direction').textContent(),percent(publicScorecard.directional_accuracy_pct));
+    await page.getByText('How this is measured',{exact:true}).click();
+    assert.deepEqual(await page.locator('#scorecard-limitations li').allTextContents(),publicScorecard.limitations);
+    await page.getByText('How this is measured',{exact:true}).click();
     await page.locator('#fan svg').waitFor();
     await page.locator('#contributions svg').waitFor();
     assert.equal(await page.locator('#fan svg').count(),1);
     assert.equal(await page.locator('#contributions svg').count(),1);
-    if(process.env.GOLDMIND_TEST_STATIC==='1')assert.equal(await page.locator('#mode option[value=server]').count(),0);
+    if(process.env.GOLDMIND_TEST_STATIC==='1'){
+      assert.equal(await page.locator('#mode option[value=server]').count(),0);
+      assert.equal(await page.locator('#fan').getAttribute('data-render-engine'),'native');
+      assert.equal(await page.locator('#contributions').getAttribute('data-render-engine'),'native');
+    }
     await page.locator('#fan').hover({position:{x:135,y:75}});
     await page.locator('#fan strong').filter({hasText:/Month/}).waitFor();
     await page.getByText('Accessible percentile data',{exact:true}).click();
@@ -95,13 +111,20 @@ test('mobile offline workspace adjusts assumptions, freezes, compares and emits 
     assert.match(await page.locator('#agent-answer').textContent(),/不是市场报价/);
     assert.equal(await page.locator('#agent-answer').getAttribute('lang'),'zh-CN');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    assert.equal(initialRequests.filter(url=>url.includes('/api/')).length,0);
     assert.equal(requests.filter(url=>url.includes('/api/')).length,0);
+    assert.ok(initialRequests.every(url=>url.startsWith(origin)));
+    if(process.env.GOLDMIND_TEST_STATIC==='1')assert.ok(initialRequests.every(url=>!url.includes('echarts')&&!url.includes('zrender')));
     assert.deepEqual(errors,[]);
   });
 
 test('connected browser calls actual server: simulate, freeze two versions, compare, and parse research SSE',
   {skip:!executablePath||!process.env.GOLDMIND_TEST_BACKEND},async t=>{
-    const {page,errors}=await workspace(t,process.env.GOLDMIND_TEST_BACKEND);
+    const {page,errors,initialRequests}=await workspace(t,process.env.GOLDMIND_TEST_BACKEND);
+    await page.locator('#fan[data-render-engine=echarts] svg').waitFor();
+    await page.locator('#contributions[data-render-engine=echarts] svg').waitFor();
+    assert.ok(initialRequests.some(url=>url.includes('echarts-')));
+    assert.ok(initialRequests.some(url=>url.includes('zrender-')));
     await page.locator('#mode').selectOption('server');
     await page.getByRole('button',{name:'Run scenario'}).click();
     await page.waitForFunction(()=>document.querySelector('#run-status').textContent.startsWith('API simulation ready'));

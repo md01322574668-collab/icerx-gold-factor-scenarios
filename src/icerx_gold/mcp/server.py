@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
-from icerx_gold.cli._local import edition_path, open_edition_store
+from icerx_gold.cli._local import edition_path, open_edition_store, scorecard_observations_path
 from icerx_gold.domain.research import Language
 from icerx_gold.scenarios import ScenarioRequest, simulate
 
@@ -18,11 +18,13 @@ EditionID = Annotated[str, Field(pattern=r"^ed-[0-9a-f]{64}$")]
 PageSize = Annotated[int, Field(ge=1, le=50)]
 Rounds = Annotated[int, Field(ge=1, le=3)]
 Question = Annotated[str, Field(max_length=1000)]
+Horizon = Annotated[str, Field(pattern=r"^[1-9][0-9]{1,3}d$")]
 
 
 def make_server(store_path: str | Path | None = None) -> FastMCP:
     """Construct a stdio transport around the one path set by its operator."""
     path = edition_path(store_path)
+    quotes_path = scorecard_observations_path()
     result = FastMCP(
         "ICERX GoldMind",
         instructions=(
@@ -59,6 +61,24 @@ def make_server(store_path: str | Path | None = None) -> FastMCP:
         except sqlite3.Error as exc:
             raise ValueError("Local scenario archive could not be read.") from exc
         return comparison.model_dump(mode="json")
+
+    @result.tool()
+    def get_forecast_accuracy_scorecard(horizon: Horizon = "30d") -> dict[str, Any]:
+        """Read the operator-configured prospective scenario scorecard, not verified forecast skill."""
+        from icerx_gold.scenarios.evaluator import evaluate
+
+        try:
+            data = evaluate(path, horizon, quotes_path)
+        except (ValueError, OSError, sqlite3.Error) as exc:
+            raise ValueError("Local prospective scorecard could not be evaluated.") from exc
+        # Aggregate evidence only, avoiding bulk disclosure of local quote observations.
+        return {
+            **data,
+            "cohorts": [
+                {key: value for key, value in cohort.items() if key != "samples"}
+                for cohort in data["cohorts"]
+            ],
+        }
 
     @result.tool()
     async def research(

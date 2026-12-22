@@ -7,6 +7,7 @@ import {SVGRenderer} from 'echarts/renderers';
 use([CustomChart,LineChart,DataZoomComponent,GridComponent,TooltipComponent,SVGRenderer]);
 export function mount(el:HTMLElement):EChartsType {
   const chart=init(el,undefined,{renderer:'svg'});
+  el.dataset.renderEngine='echarts';
   const resize=new ResizeObserver(entries=>{
     if(entries.some(e=>e.contentRect.width>0&&e.contentRect.height>0)) chart.resize();
   });

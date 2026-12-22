@@ -16,7 +16,7 @@ installs dependencies; subsequent research runs use operator-local data only.
       "command": "uvx",
       "args": [
         "--from",
-        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0",
+        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.1.0",
         "goldmind-mcp"
       ]
     }
@@ -28,11 +28,13 @@ If the desktop application's PATH does not include uv, use the absolute path
 to `uvx` (or `uvx.exe`). If you maintain an installed Python environment, the
 existing absolute-path configuration for `goldmind mcp-serve` remains valid.
 The archive is selected through `ICERX_GOLD_EDITION_DB` in the operator's
-environment. No tool takes an arbitrary file path, URL or provider key.
+environment. The read-only `get_forecast_accuracy_scorecard` tool also uses
+`ICERX_GOLD_SCORECARD_OBSERVATIONS` when configured; see [the scorecard](scorecard.md).
+No tool takes an arbitrary file path, URL or provider key.
 
 ## MCPB and directories
 
-The release's `goldmind-3.0.0.mcpb` uses MCPB manifest v0.4 with the UV runtime;
+The release's `goldmind-3.1.0.mcpb` uses MCPB manifest v0.4 with the UV runtime;
 compatible desktop clients can install the bundle directly, resolving package
 dependencies on first use. Older clients may use the JSON configuration above.
 The [MCPB specification](https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md)

@@ -1,5 +1,6 @@
 import './style.css';
 import {STATIC_ONLY} from './api/client.js';
+import {mountPublicScorecard} from './components/PublicScorecard.js';
 import {mountScenarioLab} from './components/ScenarioLab.js';
 import {mountEditionComparison} from './components/EditionComparison.js';
 import {mountResearchStream} from './components/ResearchStream.js';
@@ -13,6 +14,7 @@ if(STATIC_ONLY){
   select('agent-mode').querySelector('[value=llm]')?.remove();
   input('research-question').disabled=true;
 }
+mountPublicScorecard();
 mountScenarioLab(store);
 mountEditionComparison(store);
 mountResearchStream(store);

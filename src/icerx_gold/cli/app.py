@@ -5,18 +5,21 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
+from datetime import date
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import typer
 from pydantic import BaseModel, ValidationError
+from rich import box
 from rich.console import Console
+from rich.table import Table
 
 from icerx_gold.domain.research import ContextMode, Language
 from icerx_gold.scenarios import ScenarioRequest, ScenarioResult, simulate
 
-from ._local import edition_path, open_edition_store, read_json_bytes
+from ._local import edition_path, open_edition_store, read_json_bytes, scorecard_observations_path
 
 app = typer.Typer(
     help="GoldMind: local gold scenarios and reproducible research. No trading or price predictions.",
@@ -138,6 +141,105 @@ def compare(
     except (ValueError, OSError, sqlite3.Error):
         _stop("Scenario editions could not be compared.")
     _emit(result, as_json, "Local scenario comparison. Check basis and limits before interpreting it.")
+
+
+@app.command("register-forecast")
+def register_forecast_command(
+    edition_id: Annotated[str, typer.Argument(help="Verified frozen operator-assumption edition ID.")],
+    origin: Annotated[str, typer.Option("--origin", help="Origin observation date YYYY-MM-DD (UTC).")],
+    series: Annotated[str, typer.Option("--series", help="Exact supplied series ID.")],
+    horizon: Annotated[str, typer.Option("--horizon", help="Calendar-day horizon, e.g. 30d.")] = "30d",
+    observations: Annotated[
+        Path | None, typer.Option("--observations", help="Operator-supplied dated quotes CSV.")
+    ] = None,
+    source: Annotated[
+        str | None, typer.Option("--source", help="Exact quote source ID, if ambiguous.")
+    ] = None,
+    basis: Annotated[str | None, typer.Option("--basis", help="Exact quote basis, if ambiguous.")] = None,
+    store: Store = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Prospectively register a scenario against an available origin quote."""
+    from icerx_gold.scenarios.evaluator import register_forecast
+
+    path = scorecard_observations_path(observations)
+    if path is None:
+        _stop("Provide --observations or ICERX_GOLD_SCORECARD_OBSERVATIONS.")
+    assert path is not None
+    try:
+        origin_date = date.fromisoformat(origin)
+        if origin_date.isoformat() != origin:
+            raise ValueError("Origin date must be YYYY-MM-DD.")
+        registration = register_forecast(
+            edition_path(store),
+            edition_id,
+            origin_date,
+            series,
+            horizon,
+            path,
+            source=source,
+            basis=basis,
+        )
+    except sqlite3.IntegrityError:
+        _stop("This quote series, source, origin and horizon have already been registered.")
+    except (ValidationError, ValueError, OSError, sqlite3.Error):
+        _stop(
+            "Registration failed: check existing edition, available origin, matching price/horizon and date."
+        )
+    _emit(registration, as_json, "Prospectively registered operator-assumption scenario.")
+
+
+@app.command()
+def evaluate(
+    horizon: Annotated[str, typer.Option("--horizon", help="Calendar-day horizon, e.g. 30d.")] = "30d",
+    observations: Annotated[
+        Path | None, typer.Option("--observations", help="Operator-supplied dated quotes CSV.")
+    ] = None,
+    store: Store = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Score only prospectively registered scenarios against actual supplied target-date quotes."""
+    from icerx_gold.scenarios.evaluator import evaluate as score
+
+    try:
+        data = score(edition_path(store), horizon, scorecard_observations_path(observations))
+    except (ValueError, OSError, sqlite3.Error):
+        _stop("Scorecard could not be evaluated: check horizon, archive integrity and observation schema.")
+    if as_json:
+        _emit(data, True, "")
+        return
+    table = Table(title="Prospective scenario scorecard (not verified predictive skill)", box=box.ASCII)
+    for header in (
+        "Quote cohort",
+        "Registered",
+        "Scored",
+        "Pending",
+        "Missing",
+        "MAPE",
+        "P05-P95 hit rate",
+        "Direction hit rate",
+    ):
+        table.add_column(header, no_wrap=False)
+
+    def percent(value: float | None) -> str:
+        return "-" if value is None else f"{value:.2f}%"
+
+    for item in data["cohorts"] or [dict(data, series_id="No registered cohort", source="", basis="")]:
+        label = " / ".join(str(item[k]) for k in ("series_id", "source", "basis") if item[k])
+        table.add_row(
+            label,
+            str(item["registered_count"]),
+            str(item["sample_count"]),
+            str(item["pending_count"]),
+            str(item["missing_count"]),
+            percent(item["mape_pct"]),
+            percent(item["interval_coverage_pct"]),
+            percent(item["directional_accuracy_pct"]),
+        )
+    if not data["cohorts"]:
+        console.print("No registered cohort; no accuracy statistics.", markup=False)
+    console.print(table)
+    console.print(" ".join(data["limitations"]), markup=False)
 
 
 @app.command()

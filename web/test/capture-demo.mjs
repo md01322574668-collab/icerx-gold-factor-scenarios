@@ -10,7 +10,7 @@ import {resolve,dirname,extname,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright-core';
 
-const root=resolve(dirname(fileURLToPath(import.meta.url)),'../dist');
+const root=process.env.GOLDMIND_TEST_DIST?resolve(process.env.GOLDMIND_TEST_DIST):resolve(dirname(fileURLToPath(import.meta.url)),'../dist');
 const out=resolve(process.argv[2]??'/tmp/gold-frames');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
 await mkdir(out,{recursive:true});
@@ -28,6 +28,8 @@ try{
   const page=await browser.newPage({viewport:{width:996,height:724},deviceScaleFactor:1});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('#scorecard-status').filter({hasText:/No scored observations|Scored observations available/}).waitFor();
+  if(await page.locator('#mode option[value=server]').count())throw Error('Capture requires a static public build.');
   await page.locator('#fan svg').waitFor();
   await page.locator('#contributions svg').waitFor();
   let next=0;
