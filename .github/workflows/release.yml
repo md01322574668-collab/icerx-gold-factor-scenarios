@@ -1,0 +1,276 @@
+name: Release GoldMind
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+# Dispatch is validation-only, even when started from a tag. Public writes
+# happen in separately scoped jobs on a matching tag push.
+permissions: {}
+
+concurrency:
+  group: goldmind-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Validate exact revision, version and release notes
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            tag="$GITHUB_REF_NAME"
+            git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+            python scripts/release_checks.py remote --tag "$tag" --commit "$GITHUB_SHA"
+          else
+            tag="$(python -c 'import tomllib; print("v" + tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          fi
+          python scripts/release_checks.py validate --tag "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: preflight
+    # Same reusable CI quality, full matrix, browser, coverage, Docker and
+    # installation gates as the main branch. No guessing at a race-prone run.
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  artifacts:
+    needs: [preflight, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Build one set of versioned distribution artifacts
+        env:
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          out="$RUNNER_TEMP/goldmind-release"
+          uv build --python 3.12 --out-dir "$out" --no-sources
+          # uv may add a .gitignore to an output directory; never upload it.
+          if [[ -f "$out/.gitignore" ]]; then rm -- "$out/.gitignore"; fi
+          python scripts/build-mcpb.py "$out"
+          python scripts/release_checks.py seal --tag "$TAG" --directory "$out"
+          python scripts/release_checks.py verify --tag "$TAG" --directory "$out"
+      - name: Exercise the exact release wheel outside the checkout
+        run: |
+          uv venv "$RUNNER_TEMP/goldmind-wheel" --python 3.12
+          envbin="$RUNNER_TEMP/goldmind-wheel/bin"
+          uv pip install --python "$envbin/python" "$RUNNER_TEMP"/goldmind-release/*.whl
+          cd "$RUNNER_TEMP"
+          "$envbin/goldmind" --help
+          "$envbin/goldmind" evaluate --help
+          "$envbin/gold-factor-scenarios" --help
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: goldmind-release
+          path: ${{ runner.temp }}/goldmind-release
+          if-no-files-found: error
+          retention-days: 7
+
+  image-validation:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [preflight, artifacts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, web]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: Dockerfile.${{ matrix.component }}
+          platforms: linux/amd64,linux/arm64
+          push: false
+
+  publish-ghcr:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [preflight, artifacts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [backend, web]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Validate unchanged tag and compute scoped image name
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python scripts/release_checks.py remote --tag "$TAG" --commit "$GITHUB_SHA"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/icerx-gold-$COMPONENT"
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          echo "ref=$image:$TAG" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Refuse an existing image tag
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          if message="$(docker buildx imagetools inspect "$IMAGE_REF" 2>&1)"; then
+            echo "::error::Container version already exists. No overwrite."
+            exit 1
+          fi
+          printf '%s\n' "$message"
+          if grep -Eiq 'denied|unauthori[sz]ed|forbidden|timeout|(^|[^0-9])(429|403|5[0-9][0-9])([^0-9]|$)|connection|TLS' <<< "$message"; then
+            echo "::error::Registry error; availability of version is not verified."
+            exit 1
+          fi
+          grep -Eiq 'manifest unknown|name unknown|not found' <<< "$message"
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: Dockerfile.${{ matrix.component }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.image.outputs.ref }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.preflight.outputs.tag }}
+      - name: Verify both image platform manifests
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: |
+          docker buildx imagetools inspect --raw "$IMAGE_REF" > "$RUNNER_TEMP/manifest.json"
+          python -c 'import json,sys; d=json.load(open(sys.argv[1])); actual={(m.get("platform",{}).get("os"),m.get("platform",{}).get("architecture")) for m in d["manifests"]}; assert {("linux","amd64"),("linux","arm64")} <= actual, actual; print(actual)' "$RUNNER_TEMP/manifest.json"
+
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [preflight, artifacts, publish-ghcr]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: goldmind-release
+          path: ${{ runner.temp }}/goldmind-release
+      - name: Publish verified artifacts on the existing immutable tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          out="$RUNNER_TEMP/goldmind-release"
+          python scripts/release_checks.py verify --tag "$TAG" --directory "$out"
+          python scripts/release_checks.py remote --tag "$TAG" --commit "$GITHUB_SHA"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GoldMind $TAG" --notes-file "$out/RELEASE_NOTES.md" \
+            "$out"/*.whl "$out"/*.tar.gz "$out"/*.mcpb "$out/server.json" "$out/SHA256SUMS"
+      - name: Verify public release asset set and unchanged tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          python scripts/release_checks.py remote --tag "$TAG" --commit "$GITHUB_SHA" --expect-release
+
+  publish-pypi:
+    # Owner must first configure a PyPI Trusted Publisher for this exact
+    # repository/workflow/environment and explicitly opt in. No token secret.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.PUBLISH_PYPI == 'true'
+    needs: [preflight, artifacts, github-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: goldmind-release
+          path: ${{ runner.temp }}/goldmind-release
+      - name: Select only the already verified PyPI distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preflight.outputs.tag }}
+        run: |
+          out="$RUNNER_TEMP/goldmind-release"
+          python scripts/release_checks.py verify --tag "$TAG" --directory "$out"
+          python scripts/release_checks.py remote --tag "$TAG" --commit "$GITHUB_SHA" --expect-release
+          mkdir -p pypi-dist
+          cp "$out"/*.whl "$out"/*.tar.gz pypi-dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: pypi-dist/
