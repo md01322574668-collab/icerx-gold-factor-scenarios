@@ -188,3 +188,18 @@ def test_research_markdown_and_explicit_local_freeze(tmp_path):
     assert json.loads(response.stdout)["edition"]["edition_id"] == edition.edition_id
     assert cli(tmp_path, "research", "--json", "--format", "markdown").returncode != 0
     assert cli(tmp_path, "research", "--store", path).returncode != 0
+
+
+def test_research_markdown_redirects_utf8_in_legacy_console_encoding(tmp_path):
+    env = dict(environment(), PYTHONIOENCODING="cp1252")
+    response = subprocess.run(
+        [sys.executable, "-m", "icerx_gold.cli", "research", "--format", "markdown"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        timeout=20,
+    )
+    assert response.returncode == 0, response.stderr
+    decoded = response.stdout.decode("utf-8")
+    assert "# GoldMind scenario research" in decoded
+    assert "·" in decoded

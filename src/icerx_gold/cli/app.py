@@ -171,7 +171,9 @@ def research(
     except (ValueError, OSError, sqlite3.Error):
         _stop("Deterministic research did not complete.")
     if output_format == "markdown":
-        typer.echo(markdown_report(report))
+        # Markdown files are emitted as UTF-8 irrespective of the Windows
+        # console code page, so redirected reports remain portable.
+        typer.echo(markdown_report(report).encode("utf-8"))
     else:
         _emit(report, as_json or output_format == "json", "Deterministic offline scenario review.")
 

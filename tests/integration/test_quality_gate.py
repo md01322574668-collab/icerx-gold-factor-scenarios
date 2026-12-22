@@ -58,13 +58,23 @@ def test_new_source_quality_and_reproducible_web_build():
 )
 def test_browser_product_gate():
     web = ROOT / "web"
-    if HOSTED_GATE:
-        run(["npx", "playwright-core", "install", "chromium"], web, timeout=120)
+    browser_env = dict(os.environ)
+    if HOSTED_GATE and not browser_env.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE"):
+        # The hosted image supplies stable Chrome. Prefer it when available
+        # so a newly released runner OS need not be supported by the pinned
+        # Playwright browser-downloader on its first day.
+        candidates = ("google-chrome", "google-chrome-stable", "chromium")
+        installed = next((path for name in candidates if (path := shutil.which(name))), None)
+        if installed:
+            run([installed, "--version"], web, timeout=20)
+            browser_env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"] = installed
+        else:
+            run(["npx", "playwright-core", "install", "chromium"], web, timeout=120)
     with TemporaryDirectory(prefix="goldmind-ci-") as scratch:
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
-        env = dict(os.environ, ICERX_GOLD_EDITION_DB=str(Path(scratch) / "editions.sqlite3"))
+        env = dict(browser_env, ICERX_GOLD_EDITION_DB=str(Path(scratch) / "editions.sqlite3"))
         backend = f"http://127.0.0.1:{port}"
         process = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "gold_api:app", "--host", "127.0.0.1", "--port", str(port)],
