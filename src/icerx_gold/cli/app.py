@@ -1,0 +1,187 @@
+"""GoldMind's offline-first research and local application commands."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+from ipaddress import ip_address
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+from pydantic import BaseModel, ValidationError
+from rich.console import Console
+
+from icerx_gold.scenarios import ScenarioRequest, ScenarioResult, simulate
+
+from ._local import edition_path, open_edition_store, read_json_bytes
+
+app = typer.Typer(
+    help="GoldMind: local gold scenarios and reproducible research. No trading or price predictions.",
+    no_args_is_help=True,
+    add_completion=False,
+    pretty_exceptions_enable=False,
+)
+console = Console()
+JsonFlag = Annotated[bool, typer.Option("--json", help="Output one machine-readable JSON result.")]
+Input = Annotated[Path | None, typer.Option("--input", help="Bounded local ScenarioRequest JSON.")]
+Store = Annotated[Path | None, typer.Option("--store", help="Local scenario edition database path.")]
+
+
+def _stop(message: str, status: int = 2) -> None:
+    typer.echo(message, err=True)
+    raise typer.Exit(status)
+
+
+def _invalid(exc: ValidationError) -> None:
+    # Report fields and the documented reason code without echoing entire untrusted inputs.
+    errors = [
+        (".".join(map(str, issue["loc"])) or "request") + ": " + issue["type"] for issue in exc.errors()
+    ]
+    _stop("Invalid input: " + "; ".join(errors[:8]))
+
+
+def _request(path: Path | None, **overrides: object) -> ScenarioRequest:
+    choices = {key: value for key, value in overrides.items() if value is not None}
+    if path is not None and choices:
+        _stop("Use either --input or simulation flags, not both.")
+    try:
+        if path is not None:
+            return ScenarioRequest.model_validate_json(read_json_bytes(path))
+        return ScenarioRequest.model_validate(choices)
+    except ValidationError as exc:
+        _invalid(exc)
+    except (OSError, ValueError) as exc:
+        _stop(f"Scenario request could not be opened: {exc}")
+    raise AssertionError("unreachable")
+
+
+def _payload(value: BaseModel | dict[str, Any]) -> dict:
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
+
+
+def _emit(value: BaseModel | dict[str, Any], as_json: bool, summary: str) -> None:
+    data = _payload(value)
+    if as_json:
+        typer.echo(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    else:
+        console.print(summary, markup=False, highlight=False)
+        console.print_json(data=data)
+
+
+@app.command("simulate")
+def simulate_command(
+    input_path: Input = None,
+    base_price: Annotated[float | None, typer.Option("--base-price")] = None,
+    base_mode: Annotated[
+        str | None, typer.Option("--base-mode", help="hypothetical or operator_assumption (not observed).")
+    ] = None,
+    horizon_months: Annotated[int | None, typer.Option("--months")] = None,
+    annual_drift_pct: Annotated[float | None, typer.Option("--drift-pct")] = None,
+    annual_volatility_pct: Annotated[float | None, typer.Option("--volatility-pct")] = None,
+    paths: Annotated[int | None, typer.Option("--paths")] = None,
+    seed: Annotated[int | None, typer.Option("--seed")] = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Run the seeded scenario. Input prices and factor shocks are assumptions."""
+    request = _request(
+        input_path,
+        base_price=base_price,
+        base_mode=base_mode,
+        horizon_months=horizon_months,
+        annual_drift_pct=annual_drift_pct,
+        annual_volatility_pct=annual_volatility_pct,
+        paths=paths,
+        seed=seed,
+    )
+    try:
+        result = simulate(request)
+    except (ValueError, ArithmeticError):
+        _stop("The bounded scenario could not be evaluated.")
+    _emit(result, as_json, "Hypothetical scenario, not a market observation or investment advice.")
+
+
+@app.command()
+def freeze(
+    run_path: Annotated[Path, typer.Argument(help="ScenarioResult JSON emitted by simulate --json.")],
+    store: Store = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Verify and freeze a local deterministic scenario result by content hash."""
+    try:
+        stored = ScenarioResult.model_validate_json(read_json_bytes(run_path))
+        result = open_edition_store(store).freeze(stored)
+    except ValidationError as exc:
+        _invalid(exc)
+    except (ValueError, OSError, sqlite3.Error):
+        _stop("The scenario edition could not be verified or saved.")
+    _emit(result, as_json, "Frozen local scenario edition (not a price observation).")
+
+
+@app.command()
+def compare(
+    from_edition: Annotated[str, typer.Argument(help="First local edition ID.")],
+    to_edition: Annotated[str, typer.Argument(help="Second local edition ID.")],
+    store: Store = None,
+    as_json: JsonFlag = False,
+) -> None:
+    """Compare two previously frozen scenario editions from the chosen local store."""
+    if not edition_path(store).is_file():
+        _stop("Local scenario archive does not exist.")
+    try:
+        result = open_edition_store(store, read_only=True).compare(from_edition, to_edition)
+    except KeyError:
+        _stop("One or both local scenario editions were not found.")
+    except (ValueError, OSError, sqlite3.Error):
+        _stop("Scenario editions could not be compared.")
+    _emit(result, as_json, "Local scenario comparison. Check basis and limits before interpreting it.")
+
+
+@app.command()
+def research(
+    question: Annotated[
+        str, typer.Argument(help="Optional bounded research question (at most 1000 characters).")
+    ] = "",
+    input_path: Input = None,
+    debate_rounds: Annotated[int, typer.Option("--debate-rounds", min=1, max=3)] = 1,
+    as_json: JsonFlag = False,
+) -> None:
+    """Run deterministic offline research with approved evidence, never an LLM."""
+    from ._research import offline_research
+
+    scenario = _request(input_path)
+    try:
+        report = asyncio.run(offline_research(scenario, debate_rounds, question))
+    except (ValueError, OSError, sqlite3.Error):
+        _stop("Deterministic research did not complete.")
+    _emit(report, as_json, "Deterministic review (no model or external network required).")
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option("--host", help="Local loopback host.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port", min=1, max=65_535)] = 8000,
+) -> None:
+    """Launch the local GoldMind/FastAPI web service."""
+    import uvicorn
+
+    try:
+        local = host == "localhost" or ip_address(host).is_loopback
+    except ValueError:
+        local = False
+    if not local:
+        _stop("The local CLI serves loopback only. Use a managed deployment for public hosting.")
+    uvicorn.run("gold_api:app", host=host, port=port)
+
+
+@app.command("mcp-serve")
+def mcp_serve(store: Store = None) -> None:
+    """Start the local FastMCP stdio server. Stdout is reserved for MCP."""
+    try:
+        from icerx_gold.mcp.server import run
+    except ModuleNotFoundError as exc:
+        if exc.name == "mcp":
+            _stop("Install the GoldMind MCP extra before starting the stdio server (pip install '.[mcp]').")
+        raise
+    run(store)

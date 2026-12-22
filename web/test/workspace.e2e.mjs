@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import { accessSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { once } from 'node:events';
+import { dirname, extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { chromium } from 'playwright-core';
+
+const root=process.env.GOLDMIND_TEST_DIST ? resolve(process.env.GOLDMIND_TEST_DIST) : resolve(dirname(fileURLToPath(import.meta.url)),'../dist');
+const content={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+function browserPath(){
+  const systemChromium = existsSync('/usr/lib/chromium/chromium') ? '/usr/bin/chromium' : '';
+  for(const executable of [process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, process.env.CHROMIUM_PATH,
+    '/usr/bin/google-chrome','/usr/bin/google-chrome-stable',systemChromium,chromium.executablePath()]){
+    if(!executable)continue;try{accessSync(executable);return executable;}catch{}
+  }
+  return undefined;
+}
+const executablePath=browserPath();
+
+async function workspace(t,backend) {
+  t.assert.ok(statSync(root).isDirectory(),'Run npm run build first.');
+  const server=createServer((req,res)=>{
+    if(backend && req.url?.startsWith('/api/v2/')){
+      const dest=new URL(req.url,backend);
+      const relay=request(dest,{method:req.method,headers:{...req.headers,host:dest.host}},source=>{
+        res.writeHead(source.statusCode??500,source.headers);
+        source.pipe(res);
+      });
+      relay.on('error',()=>{res.writeHead(502);res.end()});
+      req.pipe(relay);return;
+    }
+    const pathname=new URL(req.url,'http://test.invalid').pathname;
+    if(!pathname.startsWith('/goldmind/')){res.writeHead(404);res.end();return;}
+    const file=resolve(root,pathname.slice('/goldmind/'.length)||'index.html');
+    if(!file.startsWith(root+sep)){res.writeHead(400);res.end();return;}
+    try{if(!statSync(file).isFile())throw Error();}
+    catch{res.writeHead(404);res.end();return;}
+    res.writeHead(200,{'content-type':content[extname(file)]??'application/octet-stream'});
+    createReadStream(file).pipe(res);
+  });
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close();});
+  const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox']});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  const origin='http://127.0.0.1:'+server.address().port;
+  await page.goto(origin+'/goldmind/');
+  assert.deepEqual(errors,[]);
+  return {page,errors};
+}
+
+test('mobile offline workspace adjusts assumptions, freezes, compares and emits a deterministic brief without API traffic',
+  {skip:!executablePath},async t=>{
+    const {page,errors}=await workspace(t);const requests=[];
+    page.on('request',r=>requests.push(r.url()));
+    assert.equal(await page.locator('svg[role=img]').count(),1);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    const median=await page.locator('#median').textContent();
+    await page.getByRole('button',{name:'Freeze version'}).click();
+    await page.getByRole('button',{name:'Easing',exact:true}).click();
+    await page.waitForFunction(v=>document.querySelector('#median').textContent!==v,median);
+    await page.getByRole('button',{name:'Freeze version'}).click();
+    await page.getByRole('button',{name:'Edition diff'}).click();
+    await page.getByRole('button',{name:'Compare editions'}).click();
+    assert.match(await page.locator('#compare-results').textContent(),/Terminal median/);
+    await page.getByRole('button',{name:'Research stream'}).click();
+    await page.getByRole('button',{name:'Run brief'}).click();
+    assert.match(await page.locator('#agent-answer').textContent(),/not a market quote/);
+    assert.equal(requests.filter(url=>url.includes('/api/')).length,0);
+    assert.deepEqual(errors,[]);
+  });
+
+test('connected browser calls actual server: simulate, freeze two versions, compare, and parse research SSE',
+  {skip:!executablePath||!process.env.GOLDMIND_TEST_BACKEND},async t=>{
+    const {page,errors}=await workspace(t,process.env.GOLDMIND_TEST_BACKEND);
+    await page.locator('#mode').selectOption('server');
+    await page.getByRole('button',{name:'Run scenario'}).click();
+    await page.waitForFunction(()=>document.querySelector('#run-status').textContent.startsWith('API simulation ready'));
+    await page.getByRole('button',{name:'Freeze version'}).click();
+    await page.waitForFunction(()=>document.querySelector('#freeze-status').textContent.startsWith('API edition stored'));
+    await page.getByRole('button',{name:'Tightening',exact:true}).click();
+    await page.getByRole('button',{name:'Run scenario'}).click();
+    await page.waitForFunction(()=>document.querySelector('#run-status').textContent.startsWith('API simulation ready'));
+    await page.getByRole('button',{name:'Freeze version'}).click();
+    await page.waitForFunction(()=>document.querySelector('#freeze-status').textContent.startsWith('API edition stored'));
+    await page.getByRole('button',{name:'Research stream'}).click();
+    await page.getByRole('button',{name:'Run brief'}).click();
+    await page.waitForFunction(()=>document.querySelector('#agent-status').textContent.includes('brief ready'));
+    assert.ok((await page.locator('#agent-answer').textContent()).length>40);
+    assert.ok(await page.locator('#agent-events li').count()>0);
+    await page.getByRole('button',{name:'Edition diff'}).click();
+    await page.getByRole('button',{name:'Compare editions'}).click();
+    await page.waitForFunction(()=>document.querySelector('#compare-results').textContent.includes('Terminal median'));
+    assert.deepEqual(errors,[]);
+  });

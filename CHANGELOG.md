@@ -1,6 +1,15 @@
 # Changelog
 
 
+## 2.1.0 (source update · GoldMind)
+
+- Introduce GoldMind alongside the original CLI and Commodity Window Lab.
+- Add a seeded hypothetical scenario workflow and structured research
+  interpretation, with a deterministic default and opt-in model adapter.
+- Add a local FastMCP entry point, CLI, API, responsive static/connected research terminal, and bilingual onboarding.
+- Add hashed SQLite scenario editions, configured macro factor provider, uv lock, verification tests and deployment definitions.
+- Keep licensed upstream data out of Git and package distributions.
+
 ## 2.0.0 (source update)
 
 - Add the Commodity Window Lab, with equal-length historical comparisons,

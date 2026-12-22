@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="GoldMind is a transparent, local-first sandbox for testing hypothetical macro assumptions.">
+  <title>GoldMind · Macro Research Terminal</title>
+  <script type="module" crossorigin src="./assets/index-1TQuK7QB.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D6Q37xTP.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to workspace</a>
+  <header class="mast">
+    <a class="brand" href="#" aria-label="GoldMind home"><span class="mark" aria-hidden="true">◈</span> GoldMind</a>
+    <div class="mast-title">MACRO RESEARCH TERMINAL <span> / V2</span></div>
+    <div class="mast-right">
+      <label for="mode" class="sr">Data and computation mode</label>
+      <select id="mode">
+        <option value="local">Local demo · No network</option>
+        <option value="server">Connected API · Hypothetical</option>
+      </select>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="rail" aria-label="Workspace navigation">
+      <div class="rail-section">WORKSPACE</div>
+      <nav aria-label="Workspace views">
+        <button type="button" class="nav selected" data-view="lab" aria-controls="lab" aria-current="page"><span aria-hidden="true">▥</span> Scenario lab</button>
+        <button type="button" class="nav" data-view="editions" aria-controls="editions"><span aria-hidden="true">▤</span> Edition diff</button>
+        <button type="button" class="nav" data-view="research" aria-controls="research"><span aria-hidden="true">≋</span> Research stream</button>
+      </nav>
+      <div class="rail-section scope-label">SOURCE POLICY</div>
+      <p class="rail-note"><span class="mini-dot" aria-hidden="true"></span> No market feed<br>Assumption-led analysis only</p>
+    </aside>
+    <main id="main" class="workspace">
+      <section id="lab" class="view">
+        <div class="intro">
+          <div><p class="eyebrow">01 / SCENARIO LAB</p><h1>Gold factor sandbox</h1>
+            <p class="sub">Explore how a change in macro assumptions reshapes a hypothetical index. Nothing here is a live quote.</p></div>
+          <span class="pill">ILLUSTRATIVE ONLY</span>
+        </div>
+        <div class="stats" aria-label="Scenario summary">
+          <div class="stat"><span>TERMINAL MEDIAN</span><strong id="median">—</strong><small>Index points at final month</small></div>
+          <div class="stat"><span>ANNUAL MODEL DRIFT</span><strong id="drift">—</strong><small>Baseline plus factor effects</small></div>
+          <div class="stat"><span>P05 – P95 BAND</span><strong id="band">—</strong><small>Simulated terminal interval</small></div>
+        </div>
+        <div class="lab-grid">
+          <article class="card chart">
+            <div class="card-title"><div><p class="eyebrow">DISTRIBUTION</p><h2>Scenario fan</h2></div><span id="chart-mode" class="tag">Local simulation</span></div>
+            <p class="muted small">Simulated paths under these assumptions, not forecast probabilities.</p>
+            <div id="fan" class="fan"></div>
+            <div class="legend"><span><i></i> P05–P95</span><span><i></i> P25–P75</span><span><i></i> Median</span></div>
+            <details><summary>Accessible percentile data</summary><div class="table-scroll" id="fan-table"></div></details>
+          </article>
+          <article class="card controls">
+            <div class="card-title"><div><p class="eyebrow">MODEL INPUTS</p><h2>Set assumptions</h2></div><button type="button" id="reset" class="bare">Reset</button></div>
+            <p class="muted small">Base index 100 · 800 paths · fixed seed 42</p>
+            <div class="preset" aria-label="Illustrative presets"><button type="button" data-preset="base">Base</button><button type="button" data-preset="easing">Easing</button><button type="button" data-preset="tight">Tightening</button></div>
+            <form id="scenario-form">
+              <div id="sliders"></div>
+              <button type="submit" id="run" class="primary">Run scenario</button>
+            </form>
+            <p id="run-status" class="small muted" role="status">Local demo ready.</p>
+          </article>
+          <article class="card contribution">
+            <div class="card-title"><div><p class="eyebrow">ATTRIBUTION</p><h2>Factor contribution</h2></div><span class="tag">percentage points</span></div>
+            <div id="contributions" aria-label="Factor contributions"></div>
+            <p class="muted small">Contribution is scenario shock × fixed elasticity. Coefficients illustrate the method; they are not fitted estimates.</p>
+          </article>
+          <article class="card provenance">
+            <div class="card-title"><div><p class="eyebrow">DATA POLICY</p><h2>Provenance</h2></div></div>
+            <p id="method" class="muted"></p>
+            <ul id="limitations" class="checklist"></ul>
+            <div class="actions"><button id="freeze" type="button">Freeze version</button><button id="export" type="button">Export JSON</button></div>
+            <p id="freeze-status" class="small muted" role="status"></p>
+          </article>
+        </div>
+      </section>
+      <section id="editions" class="view" hidden>
+        <div class="intro"><div><p class="eyebrow">02 / SNAPSHOTS</p><h1>Edition comparison</h1><p class="sub">Compare saved model versions. An edition preserves assumptions, not a historical gold price.</p></div><span class="pill">MODEL SNAPSHOTS</span></div>
+        <article class="card">
+          <div class="card-title"><div><p class="eyebrow">REPRODUCIBILITY</p><h2>Select two editions</h2></div><button type="button" id="reload-editions">Refresh</button></div>
+          <p id="edition-status" class="muted" role="status"></p>
+          <div class="compare-picker"><label>Before <select id="before"></select></label><label>After <select id="after"></select></label><button type="button" id="compare" class="primary">Compare editions</button></div>
+          <p id="compare-note" class="muted" role="status"></p><div class="table-scroll" id="compare-results"></div>
+        </article>
+      </section>
+      <section id="research" class="view" hidden>
+        <div class="intro"><div><p class="eyebrow">03 / INTERPRETATION</p><h1>Research stream</h1><p class="sub">Read model mechanics and limitations. Run a configured research service only when you explicitly choose to.</p></div><span class="pill">NOT INVESTMENT ADVICE</span></div>
+        <article class="card">
+          <div class="card-title"><div><p class="eyebrow">SCENARIO BRIEF</p><h2>Explain the active assumptions</h2></div></div>
+          <label class="question" for="research-question">Question <span class="muted small">(optional; used by connected service only)</span>
+            <input id="research-question" type="text" maxlength="1000" placeholder="Review the assumptions and limitations">
+          </label>
+          <div class="actions">
+            <label for="agent-mode">Research mode</label>
+            <select id="agent-mode"><option value="offline">Deterministic brief</option><option value="llm">Configured model</option></select>
+            <button type="button" id="start-research" class="primary">Run brief</button><button type="button" id="stop-research" disabled>Cancel</button>
+          </div>
+          <p id="agent-status" class="muted" role="status"></p>
+          <ol class="event-list" id="agent-events" aria-label="Research stages"></ol>
+          <pre id="agent-answer" class="terminal" aria-live="polite">No brief yet.</pre>
+          <details id="evidence-panel" hidden><summary>Inspect evidence returned with the brief</summary><ul id="brief-evidence" class="checklist"></ul></details>
+        </article>
+      </section>
+      <footer>GoldMind · Research software · No live gold quotes · No trading recommendations</footer>
+    </main>
+  </div>
+</body>
+</html>

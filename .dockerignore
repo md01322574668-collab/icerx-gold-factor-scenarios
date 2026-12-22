@@ -1,0 +1,17 @@
+.git
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/node_modules
+**/dist
+**/build
+*.egg-info
+**/*.sqlite*
+**/*.db
+**/*.xlsx
+**/*.parquet
+**/pink-sheet.json
+**/workbench-edition*.json
+.env
+.env.*
+!.env.example

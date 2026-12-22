@@ -1,4 +1,22 @@
-# icerx 商品窗口实验室
+<img src="assets/goldmind.svg" width="72" height="72" alt="GoldMind 标志">
+
+# GoldMind · 商品研究工作台
+
+[English](../README.md) · [数据来源与使用条款](../DATA.md)
+
+在仓库根目录运行：
+
+```bash
+python -m pip install .
+goldmind serve
+goldmind simulate --help
+```
+
+打开 [本地 API 文档](http://127.0.0.1:8000/docs)。默认研究流程不需要模型账号。
+情景输出是根据用户假设与随机种子计算的分位数，不是目标价或收益承诺。
+可选模型只辅助解读，不能替代对证据的核对。
+
+先用覆盖率审查判断是否存在报价缺失，再用两个等长历史窗口比较黄金、白银、铂金和布伦特原油。用同一份本地数据版本并导出 JSON 或 CSV，便于同事复核。历史相关性不代表因果，也不是价格预测。
 
 [English README](../README.md) · 软件：MIT · 作者：Charlotte Taylor
 
@@ -76,3 +94,38 @@ python -m pytest -q
 日常测试不需要互联网；小型模拟记录仅用于验证缺口与极端情况，并不作为产品数据。需要
 验证真实数据时请主动运行 `gold-factor-freeze`，核对来源指纹与工作簿时间。提交问题时，
 请只附命令和来源摘要，不要贴出受限数据或私有路径。开发流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
+
+
+## GoldMind 交互沙盘与可复现研究
+
+[在线静态演示（无账号、无密钥）](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [15 秒真实操作演示](assets/goldmind-demo.gif)
+
+```bash
+python -m pip install '.[dev,mcp,agent]'
+goldmind serve
+# 另一终端
+cd web
+npm ci
+npm run dev
+```
+
+终端首页默认本地假设沙盘，选择 Connected API 才调用 Python 后端。模型基准价为用户假设，
+不是实时金价；变化的斜率和扇形图分位数是指定 GBM 假设生成的路径分布，不是预测或概率校准。
+历史数据、假设情景和证据审议三层明确独立。界面可冻结版本、比较相同口径、导出结果并显示 SSE
+阶段化研报。SQLite 快照按 SHA-256 校验，重复内容去重；真实观察数据不写进情景快照。
+
+```bash
+goldmind simulate --base-price 100 --months 12 --seed 7 --json > run.json
+goldmind freeze run.json --json
+goldmind research "uncertainty" --debate-rounds 2 --json
+goldmind mcp-serve
+```
+
+通过 `.[agent]` 可选安装真实 LangGraph 与 LiteLLM；确定性研报即使装了 LangGraph 也不调用模型，
+没有 LangGraph 时明确标记内建状态机。配置真实模型必须显式提供授权服务与密钥；
+只允许模型选择已有证据重点，不输出不可验证的价格或指标。默认完全离线，实际模型及FRED密钥
+联网未验收；模拟传输已测试。配置项以 [.env.example](../.env.example) 为准（需在环境设置，非自动读取文件）。
+
+原生 MCP stdio 提供四个有界、只读分析工具，不接受任意文件路径、不执行交易、不消费模型额度。
+`docker compose up --build` 是本地容器配置示例，默认 127.0.0.1:8080；本次云端没有 Docker
+运行器，未声称已部署容器。已保留原历史价格 CLI/HTTP/工作台，数据版权、口径和版本见 [DATA.md](../DATA.md)。

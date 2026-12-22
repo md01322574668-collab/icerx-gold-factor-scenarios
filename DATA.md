@@ -44,3 +44,11 @@
   identifies the exact transformed edition. It is not a digital signature or
   verification of individual benchmark transactions. World Bank revisions can
   change results on subsequent downloads.
+
+## Observation and interpretation boundary
+
+Source timestamps, observation dates, and the digest of a transformed local file
+answer different questions. Keep all three when citing an export. A descriptive
+interpretation is not a new observation, and any illustrative or hypothetical
+inputs must stay separate from World Bank data. A missing source or quote must
+never be represented as zero, a model estimate, or a fabricated citation.

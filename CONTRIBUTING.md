@@ -41,3 +41,12 @@ empirical reports from forecasts. For breaking JSON changes, add a new API versi
   the live public source. Do not make pull-request checks depend on that service.
 - Update CHANGELOG.md for user-visible changes. Keep data units and CLI/API
   compatibility within the current major version.
+
+## Research changes
+
+For changes to the workbench or its interpretation, describe the dates, units,
+source mode and expected output in the pull request. Include a regression test
+for missing data wherever practical. Upload only synthetic fixtures: do not
+commit an upstream workbook, a derived local edition, private logs, or credentials.
+If a visual walkthrough uses real observations, verify the distribution rights
+or use a clearly marked synthetic example instead.

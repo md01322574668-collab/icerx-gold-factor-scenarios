@@ -8,18 +8,28 @@ from gold_models import Month, QualityReport, Report, Source, Window
 from gold_provider import DataUnavailable
 from gold_service import EmptyWindow, export_csv, quality_report, report, repository
 from gold_workbench.endpoints import install_workbench
+from icerx_gold.api import install_goldmind
+from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
 
 Months = Annotated[int, Query(ge=3, le=600)]
 
 
-def create_app(store: Repository | None = None) -> FastAPI:
+def create_app(store: Repository | None = None, *, edition_path: Path | None = None) -> FastAPI:
     store = store if store is not None else repository()
     app = FastAPI(
         title="icerx Gold and Commodity Comparison",
-        version="2.0.0",
+        version="2.1.0",
         description=("Historical monthly comparables from the World Bank Pink Sheet. "
                      "Correlations are descriptive and not forecasts or trading signals."),
     )
+
+    # Only local development origins; production uses the same-origin web proxy.
+    app.add_middleware(CORSMiddleware,
+                       allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
+                                      "http://localhost:4173", "http://127.0.0.1:4173"],
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"],
+                       allow_credentials=False)
 
     def window(start: Month | None = None, end: Month | None = None, months: Months = 24) -> Window:
         return Window(start=start, end=end, months=months)
@@ -41,6 +51,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
         return {"service": app.title, "docs": "/docs", "openapi": "/openapi.json",
                 "source": "/api/v1/source", "report": "/api/v1/report", "csv": "/api/v1/report.csv", "quality": "/api/v1/quality",
                 "workbench": "/workbench/", "comparison": "/api/v2/compare",
+                "goldmind": "/api/v2/capabilities", "hypothetical_scenarios": "/api/v2/scenarios/simulate",
                 "limitations": "Descriptive monthly comparison, not forecasts or investment advice"}
 
     @app.get("/health")
@@ -69,6 +80,7 @@ def create_app(store: Repository | None = None) -> FastAPI:
                         headers={"Content-Disposition": 'attachment; filename="pink-sheet-comparison.csv"'})
 
     install_workbench(app,store)
+    install_goldmind(app, edition_path=edition_path)
     return app
 
 

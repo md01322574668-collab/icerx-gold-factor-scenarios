@@ -1,0 +1,31 @@
+name: Reproducible research brief
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install .
+      - name: Generate labelled hypothetical example (no market data / no LLM)
+        run: |
+          printf '%s\n' '{"base_price":100,"base_mode":"hypothetical","horizon_months":3,"annual_drift_pct":1,"annual_volatility_pct":15,"paths":1000,"seed":7,"factors":[]}' > scenario-input.json
+          goldmind simulate --base-price 100 --months 3 --drift-pct 1 --volatility-pct 15 --paths 1000 --seed 7 --json > scenario.json
+          goldmind research "Review this hypothetical scenario and its limitations" --input scenario-input.json --json > research.json
+        # Input file is generated below using an explicit illustrative scenario, not a real quote.
+        env:
+          LANGCHAIN_TRACING_V2: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldmind-hypothetical-example
+          path: |
+            scenario.json
+            research.json

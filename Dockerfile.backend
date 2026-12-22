@@ -1,0 +1,13 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ICERX_GOLD_EDITION_DB=/data/editions.sqlite3
+WORKDIR /app
+COPY pyproject.toml README.md LICENSE ./
+COPY gold_*.py source_fetch.py ./
+COPY gold_workbench ./gold_workbench
+COPY src ./src
+RUN pip install --no-cache-dir '.[mcp,agent]' \
+    && useradd --create-home --uid 10001 goldmind \
+    && mkdir /data && chown goldmind:goldmind /data
+USER goldmind
+EXPOSE 8000
+CMD ["uvicorn","gold_api:app","--host","0.0.0.0","--port","8000"]
