@@ -64,7 +64,8 @@ def _payload(value: BaseModel | dict[str, Any]) -> dict:
 def _emit(value: BaseModel | dict[str, Any], as_json: bool, summary: str) -> None:
     data = _payload(value)
     if as_json:
-        typer.echo(json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+        # ASCII-safe JSON remains valid Unicode after parsing, including under Windows CP1252 redirection.
+        typer.echo(json.dumps(data, ensure_ascii=True, separators=(",", ":"), allow_nan=False))
     else:
         console.print(summary, markup=False, highlight=False)
         console.print_json(data=data)

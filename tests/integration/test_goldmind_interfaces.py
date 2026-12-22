@@ -24,6 +24,9 @@ def test_cli_commands_and_bad_inputs(tmp_path):
     assert c.exit_code == 0 and json.loads(c.output)["terminal_p50_delta"] == 0
     d = runner.invoke(app, ["research", "uncertainty", "--json"])
     assert d.exit_code == 0 and json.loads(d.output)["mode"] == "deterministic"
+    # Avoid platform-specific stdout encodings corrupting redirected Unicode JSON.
+    assert d.output.isascii()
+    assert "·" in json.loads(d.output)["evidence"][0]["details"]
     assert runner.invoke(app, ["simulate", "--paths", "1"]).exit_code != 0
     assert runner.invoke(app, ["serve", "--host", "0.0.0.0"]).exit_code != 0
     path.write_text(json.dumps({**record, "run_sha256": "0" * 64}), encoding="utf-8")

@@ -42,3 +42,5 @@ frameworks. Model outputs and simulated distributions are not market advice.
 - Ruff lint/format, mypy (25 source files), and npm unit tests (4) passed. TypeScript production and static builds passed.
 - Two real Chromium end-to-end tests: mobile offline mode with no API traffic; connected mode with real local Uvicorn, scenario, two archive editions, comparisons and SSE.
 - Actual screenshot and 15.2-second captured GIF, 76 frames; no external or model requests.
+
+- First hosted Verify run exposed Windows CP1252 redirected CLI output; CLI now emits ASCII-safe JSON preserving all decoded Unicode, with a regression assertion. Linux and package jobs had passed in that run.
