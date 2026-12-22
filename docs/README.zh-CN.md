@@ -1,66 +1,92 @@
-<img src="assets/goldmind.svg" width="76" alt="GoldMind Logo">
+<img src="assets/goldmind.svg" width="76" alt="GoldMind 标志">
 
-# GoldMind 黄金宏观研究终端
+# GoldMind
 
-**以数据证据为基础的黄金与宏观研究工作台。**
+**面向黄金与宏观经济情景的开源研究终端。**
 
-GoldMind 整合历史商品分析、可复现情景推演、多角色结构化研究与 MCP 工具，为研究人员和开发者提供本地可运行的平台。
+在本地工作台中探索历史商品区间、宏观因子观测、蒙特卡洛情景推演和结构化证据审议。
 
-[English](../README.md) · [在线演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [操作指南](usage.md)
+[![Verify](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml/badge.svg)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml)
+[![MIT 许可证](https://img.shields.io/badge/license-MIT-gold)](../LICENSE)
+· [English](../README.md)
 
-[![GoldMind 研究终端](assets/goldmind-terminal.webp)](assets/goldmind-demo.gif)
+[**在线演示**](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [使用指南](usage.md) · [数据及方法](../DATA.md)
 
-[15 秒交互演示](assets/goldmind-demo.gif)
-
-## 功能
-
-| 模块 | 能力 |
-|---|---|
-| 历史研究 | 黄金、白银、铂金和布伦特原油的等长历史窗口比较、覆盖率审计及同期收益。 |
-| 宏观因子 | FRED 与本地 CSV 扩展协议、滚动标准化、观察日期和来源校验。 |
-| 情景沙盘 | 以用户设定的假设参数计算可复现蒙特卡洛路径分位数。 |
-| 研究委员会 | 四阶段五角色证据审议、正反观点讨论、可配置轮数和可选模型证据选择。 |
-| 版本管理 | SQLite 冻结、SHA-256 校验、假设变更对比及结果导出。 |
-| 接入方式 | FastAPI、Typer CLI、原生 FastMCP stdio、响应式 TypeScript 终端。 |
-
-历史观测与假设情景分开管理。项目面向研究与教学，情景分布反映给定假设下的模拟结果。
+![GoldMind 情景研究终端交互演示](assets/goldmind-demo.gif)
 
 ## 快速开始
 
-直接使用[在线静态沙盘](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)。
+打开[浏览器演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)，体验假设情景推演。
 
-本地 API 及 CLI（Python 3.11+）：
+**本地 API 和命令行**（Python 3.11+）：
 
 ```bash
 git clone https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git
-cd icerx-gold-factor-scenarios
-python -m pip install .
+cd icerx-gold-factor-scenarios && python -m pip install .
 goldmind serve
 ```
 
-访问 [API 文档](http://127.0.0.1:8000/docs) 或 [历史工作台](http://127.0.0.1:8000/workbench/)。
+访问 [API 文档](http://127.0.0.1:8000/docs)或[历史商品工作台](http://127.0.0.1:8000/workbench/)。
+连接研究终端时，在第二个终端进入 `web/` 目录执行 `npm ci && npm run dev`（Node 22）。
 
-连接前端（Node 22，在第二个终端执行）：
+## 研究工作台
 
-```bash
-cd web
-npm ci
-npm run dev
+| 工作流 | 功能 |
+|---|---|
+| 历史研究 | 黄金、白银、铂金与布伦特原油的同期区间、覆盖率与收益比较。 |
+| 宏观因子 | FRED 或本地 CSV 观测、可扩展因子注册中心、滚动 Z 分数及来源追踪。 |
+| 情景沙盘 | 固定随机种子的蒙特卡洛路径分位数、假设贡献图。 |
+| 研究委员会 | 四阶段五角色、正反观点审议及可选模型辅助证据选择。 |
+| 版本归档 | SQLite 内容哈希存储、情景版本比较及导出。 |
+| 系统接入 | FastAPI、Typer CLI、FastMCP stdio 和 TypeScript 网页终端。 |
+
+历史观测与假设情景采用独立工作流。模拟分布描述给定假设下的结果，面向研究与教学。
+
+## MCP 快速接入
+
+执行 `python -m pip install '.[mcp]'` 安装本地 MCP 扩展。
+Claude Desktop 或 Cursor 配置如下，`command` 使用实际安装的 GoldMind 命令的绝对路径：
+
+```json
+{
+  "mcpServers": {
+    "goldmind": {
+      "command": "/absolute/path/to/venv/bin/goldmind",
+      "args": ["mcp-serve"]
+    }
+  }
+}
 ```
 
-打开 Vite 地址，选择 Connected API。浏览器本地模式可独立进行假设探索。
+Windows 将 `command` 指向对应环境的 `Scripts/goldmind.exe`。
+工具清单与归档设置参见 [MCP 指南](usage.md#mcp-local-integration)。
 
-开发环境：
+## 架构
 
-```bash
-uv sync --frozen --all-extras
-uv run pytest -q
+```mermaid
+flowchart LR
+  H[历史数据源] --> P[数据源注册中心]
+  P --> F[因子注册中心]
+  H --> W[历史研究工作台]
+  A[情景假设] --> Q[固定种子模拟]
+  Q --> E[SQLite 版本归档]
+  Q --> R[研究图编排]
+  R --> I[五个研究角色]
+  L[可选模型适配器] -. 证据选择 .-> I
+  F --> API[FastAPI]
+  E --> API
+  R --> API
+  Q --> API
+  API --> WEB[TypeScript 终端]
+  Q --> CLI[Typer CLI]
+  E --> MCP[FastMCP]
+  R --> MCP
 ```
 
 ## 文档导航
 
-- [操作指南](usage.md)：情景模型、版本、接口、MCP、本地容器。
-- [历史商品研究工作台](historical-workbench.zh-CN.md)：数据准备、历史比较与 CLI。
-- [数据及方法](../DATA.md) · [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md) · [实施记录](review-v2.1.md)
+- [使用指南](usage.md) · [历史商品研究工作台](historical-workbench.zh-CN.md) · [数据及方法](../DATA.md)
+- [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)
+- [终端截图](assets/goldmind-terminal.webp)
 
 **MIT License** · Charlotte Taylor · icerx

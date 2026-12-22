@@ -4,203 +4,25 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Mapping
 from contextlib import nullcontext
-from math import isclose
-from typing import TypedDict
 
 from pydantic import BaseModel, ValidationError
 
-from .llm import AdapterError, ModelAdapter, ModelChoice
+from ..domain.models import ScenarioResult
+from ..domain.research import ResearchReport
+from ..scenarios.engine import simulate
+from .llm import AdapterError, ModelAdapter
 from .models import (
     EventKind,
-    Evidence,
-    Finding,
     ResearchEvent,
     ResearchRequest,
-    Role,
     ScenarioEvidence,
     Stage,
 )
+from .nodes import _evidence, _nodes
+from .state import State
 
 STAGES: tuple[Stage, ...] = ("quant", "sentiment", "debate", "strategist")
 DISCLAIMER = "Educational, hypothetical scenario interpretation only. Not a market forecast, probability of a real outcome, or investment recommendation."
-
-
-class State(TypedDict):
-    findings: list[Finding]
-    emphasis: str
-    selected: list[str]
-
-
-def _format(value: float) -> str:
-    # Keep display readable without changing evidence values used by the engine.
-    return f"{value:,.6f}".rstrip("0").rstrip(".")
-
-
-def _intent(question: str) -> str:
-    # User prose is not a tool instruction and never leaves this process.
-    q = question.casefold()
-    if any(x in q for x in ("uncertainty", "limitations", "caveat", "不确定", "局限")):
-        return "uncertainty"
-    if any(x in q for x in ("upside", "上行")):
-        return "upside"
-    if any(x in q for x in ("downside", "下行")):
-        return "downside"
-    return "balance"
-
-
-def _evidence(s: ScenarioEvidence) -> list[Evidence]:
-    request, last = s.request, s.fan[-1]
-    contributions = [
-        f"{f.name}: {_format(f.shock_pct * f.elasticity)} percentage points" for f in request.factors
-    ]
-    explanation = "; ".join(contributions) if contributions else "No factor adjustments supplied"
-    return [
-        Evidence(
-            id="E1",
-            label="Final-period quantiles",
-            title="Deterministic scenario output",
-            details=f"Month {last.month} · p05 {_format(last.p05)} · p25 {_format(last.p25)} · "
-            f"p50 {_format(last.p50)} · p75 {_format(last.p75)} · p95 {_format(last.p95)}. "
-            "These are synthetic path quantiles, not probabilities of market outcomes.",
-            source_mode="hypothetical_simulation",
-            run_sha256=s.run_sha256,
-        ),
-        Evidence(
-            id="E2",
-            label="Baseline and volatility",
-            title="Supplied scenario assumptions",
-            details=f"Baseline {_format(request.base_price)}; annual drift assumption "
-            f"{_format(request.annual_drift_pct)}%; annual volatility assumption "
-            f"{_format(request.annual_volatility_pct)}%; horizon {request.horizon_months} month(s). "
-            "These are inputs, not independently verified market observations.",
-            source_mode="supplied_assumptions",
-            run_sha256=s.run_sha256,
-        ),
-        Evidence(
-            id="E3",
-            label="Effective drift",
-            title="Applied scenario formula",
-            details=f"Effective annual drift {_format(s.effective_annual_drift_pct)}%. "
-            f"Assumed contributions (shock × elasticity): {explanation}. "
-            "The result describes an explicit sensitivity, not attribution of historical price movement.",
-            source_mode="hypothetical_simulation",
-            run_sha256=s.run_sha256,
-        ),
-        Evidence(
-            id="E4",
-            label="Evidence boundary",
-            title="Research scope",
-            details="This workflow did not fetch or verify news, positioning, policy announcements, "
-            "or tradable market prices. It makes no statement about current sentiment.",
-            source_mode="scope_limit",
-            run_sha256=s.run_sha256,
-        ),
-    ]
-
-
-def _finding(stage: Stage, role: Role, text: str, ids: list[str], round_no: int | None = None) -> Finding:
-    return Finding(stage=stage, role=role, text=text, evidence_ids=ids, round=round_no)
-
-
-def _debate(s: ScenarioEvidence, rounds: int) -> list[Finding]:
-    last, base = s.fan[-1], s.request.base_price
-    rows = [
-        (
-            (
-                f"The upper simulated endpoint is {_format(last.p95)}. It "
-                f"{'exceeds' if last.p95 > base else 'does not exceed'} the supplied baseline of {_format(base)}. "
-                "An upside path is conditional on the inputs, not a claim about direction."
-            ),
-            (
-                f"The lower simulated endpoint is {_format(last.p05)}. It "
-                f"{'falls below' if last.p05 < base else 'does not fall below'} the supplied baseline of {_format(base)}. "
-                "This is not a price floor."
-            ),
-            ["E1", "E2"],
-        ),
-        (
-            (
-                f"The modeled median is {_format(last.p50)}. The central output is interpretable only "
-                "together with the drift and volatility assumptions, not as a price target."
-            ),
-            (
-                f"The modeled middle half runs from {_format(last.p25)} to {_format(last.p75)}. "
-                "The path spread does not quantify real-world model error."
-            ),
-            ["E1", "E2", "E3"],
-        ),
-        (
-            (
-                "The reported effective drift is the engine's conditional input summary. "
-                "Different user-selected assumptions can reverse the interpretation."
-            ),
-            (
-                "No independently verified positioning, sentiment, or external shock data "
-                "are in the record. No directional call follows."
-            ),
-            ["E3", "E4"],
-        ),
-    ]
-    return [
-        item
-        for i, (up, down, ids) in enumerate(rows[:rounds], 1)
-        for item in (
-            _finding("debate", "bull", up, list(ids), i),
-            _finding("debate", "bear", down, list(ids), i),
-        )
-    ]
-
-
-def _nodes(s: ScenarioEvidence, request: ResearchRequest, adapter: ModelAdapter | None):
-    evidence = _evidence(s)
-    intent = _intent(request.question)
-    allowed_ids = [item.id for item in evidence]
-
-    async def quant(state: State):
-        return {
-            "findings": state["findings"] + [_finding("quant", "quant", evidence[0].details, ["E1", "E2"])]
-        }
-
-    async def sentiment(state: State):
-        return {
-            "findings": state["findings"] + [_finding("sentiment", "sentiment", evidence[3].details, ["E4"])]
-        }
-
-    async def debate(state: State):
-        return {"findings": state["findings"] + _debate(s, request.debate_rounds)}
-
-    async def strategist(state: State):
-        selected = list(allowed_ids)
-        emphasis = intent
-        if request.mode == "llm":
-            if adapter is None:
-                raise AdapterError(
-                    "LLM mode is not configured. Select deterministic mode to run without a key."
-                )
-            choice = ModelChoice.model_validate(
-                await adapter.choose(intent=intent, evidence_ids=list(allowed_ids))
-            )
-            selected, emphasis = choice.evidence_ids, choice.focus
-            if len(set(selected)) != len(selected) or not set(selected).issubset(allowed_ids):
-                raise AdapterError("The configured model selected unknown or repeated evidence.")
-        elif request.mode == "replay":
-            # Scripted deterministic acceptance example, never a model record.
-            selected = ["E4", "E1", "E2", "E3"]
-            emphasis = "uncertainty"
-        interpretation = {
-            "balance": "Read the upper and lower modeled endpoints together, then inspect the assumptions.",
-            "upside": "Inspect the upper modeled endpoint without treating it as a target; review the lower endpoint too.",
-            "downside": "Inspect the lower modeled endpoint without treating it as a floor; review the upper endpoint too.",
-            "uncertainty": "Prioritize what was not measured, then compare the conditional outcomes and assumptions.",
-        }[emphasis]
-        return {
-            "emphasis": emphasis,
-            "selected": selected,
-            "findings": state["findings"]
-            + [_finding("strategist", "strategist", interpretation, ["E1", "E2", "E4"])],
-        }
-
-    return {"quant": quant, "sentiment": sentiment, "debate": debate, "strategist": strategist}
 
 
 def _stream(nodes, state: State):
@@ -244,10 +66,10 @@ async def research_events(
     try:
         options = request if isinstance(request, ResearchRequest) else ResearchRequest.model_validate(request)
         data = simulation.model_dump(mode="json") if isinstance(simulation, BaseModel) else simulation
-        s = ScenarioEvidence.model_validate(data)
-        expected = s.request.annual_drift_pct + sum(f.shock_pct * f.elasticity for f in s.request.factors)
-        if not isclose(expected, s.effective_annual_drift_pct, rel_tol=1e-12, abs_tol=1e-12):
-            raise ValueError("inconsistent effective annual drift")
+        candidate = ScenarioResult.model_validate(data)
+        if simulate(candidate.request) != candidate:
+            raise ValueError("Scenario result does not match its deterministic engine.")
+        s = ScenarioEvidence.model_validate(candidate.model_dump(mode="json"))
     except (TypeError, ValueError):
         yield _event(
             "error",
@@ -310,17 +132,17 @@ async def research_events(
             DISCLAIMER,
         ]
     )
-    yield _event(
-        "result",
+    report = ResearchReport(
         mode=mode,
         engine=engine,
         answer=answer,
         emphasis=state["emphasis"],
         model_used=mode == "llm",
-        evidence=[e.model_dump(mode="json") for e in ordered],
+        evidence=ordered,
         stages=list(STAGES),
         debate_rounds=options.debate_rounds,
-        findings=[x.model_dump(mode="json") for x in state["findings"]],
+        findings=state["findings"],
         run_sha256=s.run_sha256,
         disclaimer=DISCLAIMER,
     )
+    yield ResearchEvent(event="result", data=report.model_dump(mode="json"))

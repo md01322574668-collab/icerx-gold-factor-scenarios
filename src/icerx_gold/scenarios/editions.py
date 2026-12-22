@@ -3,47 +3,18 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal
 
-from pydantic import BaseModel, JsonValue
-
-from .engine import ScenarioResult, canonical_bytes, simulate
+from ..domain.exceptions import EditionNotFoundError
+from ..domain.models import EditionDiff, EditionMeta, InputChange, ScenarioResult, StoredEdition
+from ..infrastructure.storage import open_edition_db
+from .engine import canonical_bytes, simulate
 
 _ID = re.compile(r"ed-[0-9a-f]{64}")
 _MAX_RESULT = 128 * 1024
-
-
-class EditionMeta(BaseModel):
-    edition_id: str
-    content_sha256: str
-    created_at: str
-    mode: Literal["hypothetical_simulation"]
-    run_sha256: str
-
-
-class StoredEdition(BaseModel):
-    meta: EditionMeta
-    result: ScenarioResult
-
-
-class InputChange(BaseModel):
-    old: JsonValue
-    new: JsonValue
-
-
-class EditionDiff(BaseModel):
-    from_edition: str
-    to_edition: str
-    same_basis: bool
-    input_changes: dict[str, InputChange]
-    drift_delta_pct: float
-    terminal_p50_delta: float | None
-    limitations: list[str]
 
 
 class EditionStore:
@@ -53,19 +24,7 @@ class EditionStore:
         self.path = Path(path)
 
     def _db(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.path, timeout=3)
-        try:
-            conn.row_factory = sqlite3.Row
-            conn.execute("""CREATE TABLE IF NOT EXISTS scenario_editions (
-                edition_id TEXT PRIMARY KEY, content_sha256 TEXT NOT NULL UNIQUE,
-                created_at TEXT NOT NULL, mode TEXT NOT NULL,
-                run_sha256 TEXT NOT NULL, payload BLOB NOT NULL
-            ) WITHOUT ROWID""")
-            return conn
-        except Exception:
-            conn.close()
-            raise
+        return open_edition_db(self.path)
 
     @staticmethod
     def _metadata(row) -> EditionMeta:
@@ -140,7 +99,7 @@ class EditionStore:
     def compare(self, a: str, b: str) -> EditionDiff:
         old, new = self.get(a), self.get(b)
         if old is None or new is None:
-            raise KeyError("Requested edition not found.")
+            raise EditionNotFoundError("Requested edition not found.")
         left, right = old.result.request, new.result.request
         basis = (left.base_price, left.base_mode, left.horizon_months) == (
             right.base_price,

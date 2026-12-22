@@ -17,3 +17,23 @@ async def offline_research(
         if frame.event == "error":
             raise ValueError("Deterministic research did not complete.")
     raise ValueError("Research returned no complete report.")
+
+
+def markdown_report(report: dict) -> str:
+    """Render a reproducible report without external market claims or the original question."""
+    lines = [
+        "# GoldMind scenario research",
+        "",
+        "**Mode:** deterministic hypothetical scenario",
+        "",
+        f"**Run:** `{report['run_sha256']}`",
+        "",
+    ]
+    if edition := report.get("edition"):
+        lines.extend([f"**Scenario edition:** `{edition['edition_id']}`", ""])
+    lines.extend(["## Evidence review", "", report["answer"], "", "## Research roles", ""])
+    for item in report["findings"]:
+        evidence = ", ".join(item["evidence_ids"])
+        lines.append(f"- **{item['role'].title()}**: {item['text']} ({evidence})")
+    lines.extend(["", "## Interpretation", "", report["disclaimer"], ""])
+    return "\n".join(lines)

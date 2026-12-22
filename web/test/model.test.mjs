@@ -41,3 +41,30 @@ test('SSE parser handles split chunks, CRLF, multiline JSON and invalid output',
   await assert.rejects(readEventStream(from(['data: invalid\n\n']),()=>{}),/Invalid JSON/);
   await assert.rejects(readEventStream(from(['a'.repeat(270000)]),()=>{}),/maximum/);
 });
+
+test('stale results cannot replace an updated scenario or cross mode', async()=>{
+  const {createStore}=await import('../.test-build/state/store.js');
+  const store=createStore();
+  const old=store.current;
+  store.changeAssumptions(s=>{s.annual_drift_pct=6});
+  assert.equal(store.fresh,false);
+  assert.equal(old.scenario.annual_drift_pct,DEFAULT.annual_drift_pct);
+  assert.equal(store.submit(old.result,'local',old.revision),false);
+  const next=store.current;
+  assert.equal(store.submit(demoSimulation(next.scenario),'local',next.revision),true);
+  assert.equal(store.fresh,true);
+  store.setMode('server');
+  assert.equal(store.fresh,false);
+  assert.equal(store.submit(store.current.result,'local',store.current.revision),false);
+});
+
+test('SSE parser captures bounded numeric cursor IDs across broken chunks',async()=>{
+  const encoder=new TextEncoder(),items=[];
+  const stream=new ReadableStream({start(controller){
+    for(const v of ['id: ', '17\nevent: stage\ndata: {"stage":"quant"}\n\n','id: invalid\ndata: {"bad":"id"}\n\n'])
+      controller.enqueue(encoder.encode(v));
+    controller.close();
+  }});
+  await readEventStream(stream,frame=>items.push(frame));
+  assert.deepEqual(items,[{id:17,event:'stage',data:{stage:'quant'}},{event:'message',data:{bad:'id'}}]);
+});

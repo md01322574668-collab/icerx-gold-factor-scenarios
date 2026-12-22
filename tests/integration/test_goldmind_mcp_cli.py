@@ -169,3 +169,22 @@ def test_stdio_mcp_official_client_scoped_read_only(tmp_path):
 
     asyncio.run(inspect())
     assert path.read_bytes() == before
+
+
+def test_research_markdown_and_explicit_local_freeze(tmp_path):
+    path = str(tmp_path / "report.sqlite")
+    result = cli(
+        tmp_path, "research", "Review uncertainty", "--format", "markdown", "--freeze", "--store", path
+    )
+    assert result.returncode == 0, result.stderr
+    assert "# GoldMind scenario research" in result.stdout
+    assert "deterministic hypothetical scenario" in result.stdout
+    assert "Scenario edition" in result.stdout
+    [edition] = EditionStore(path).list()
+    assert edition.edition_id in result.stdout
+    assert edition.run_sha256 in result.stdout
+    response = cli(tmp_path, "research", "--freeze", "--store", path, "--format", "json")
+    assert response.returncode == 0, response.stderr
+    assert json.loads(response.stdout)["edition"]["edition_id"] == edition.edition_id
+    assert cli(tmp_path, "research", "--json", "--format", "markdown").returncode != 0
+    assert cli(tmp_path, "research", "--store", path).returncode != 0

@@ -159,3 +159,21 @@ def test_adapter_module_is_lazy_and_transport_contract_is_bounded(monkeypatch):
     assert "raw-user-data" not in json.dumps(calls[0]["messages"])
     with pytest.raises(AdapterError):
         adapter_from_env({**settings, "ICERX_GOLD_LLM_BASE_URL": "http://example.com"})
+
+
+def test_rejects_plausibly_ordered_but_forged_quantiles_and_hash():
+    s = simulate({}).model_dump(mode="json")
+    s["fan"][-1]["p50"] = (s["fan"][-1]["p25"] + s["fan"][-1]["p50"]) / 2
+    assert run(result=s)[-1].data["code"] == "invalid_research_input"
+    s = simulate({}).model_dump(mode="json")
+    s["run_sha256"] = "0" * 64
+    assert run(result=s)[-1].data["code"] == "invalid_research_input"
+
+
+def test_research_report_rejects_unknown_citation():
+    from icerx_gold.domain.research import ResearchReport
+
+    report = run()[-1].data
+    report["findings"][0]["evidence_ids"] = ["UNKNOWN"]
+    with pytest.raises(ValidationError):
+        ResearchReport.model_validate(report)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0
+
+- Consolidate scenario, factor, edition, provider and research contracts in the domain package.
+- Isolate the original workbench and command modules in the legacy package with compatibility imports.
+- Add a factor/provider registry, bounded HTTP transport, fresh-only observation caching, and separated research graph stages.
+- Add opt-in SSE checkpoint replay and local Markdown reports with verified scenario editions.
+- Refactor the web terminal into state, API and chart components, with professional interactive scenario and contribution charts.
+- Extend product verification, static demo reproducibility and bilingual quick-start documentation.
+
 
 ## 2.1.0 (source update · GoldMind)
 

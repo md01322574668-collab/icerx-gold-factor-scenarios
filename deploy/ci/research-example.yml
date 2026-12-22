@@ -1,10 +1,14 @@
-name: Reproducible research brief
+name: Reproducible scenario brief
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '0 22 * * 1-5'
 permissions:
   contents: read
 jobs:
   example:
+    # Scheduled examples are disabled unless the repository owner explicitly opts in.
+    if: github.event_name == 'workflow_dispatch' || vars.GOLDMIND_DAILY_EXAMPLE == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -15,17 +19,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install .
-      - name: Generate labelled hypothetical example (no market data / no LLM)
+      - name: Generate labelled deterministic hypothetical scenario
         run: |
-          printf '%s\n' '{"base_price":100,"base_mode":"hypothetical","horizon_months":3,"annual_drift_pct":1,"annual_volatility_pct":15,"paths":1000,"seed":7,"factors":[]}' > scenario-input.json
-          goldmind simulate --base-price 100 --months 3 --drift-pct 1 --volatility-pct 15 --paths 1000 --seed 7 --json > scenario.json
-          goldmind research "Review this hypothetical scenario and its limitations" --input scenario-input.json --json > research.json
-        # Input file is generated below using an explicit illustrative scenario, not a real quote.
+          mkdir -p output
+          printf '%s\n' '{"base_price":100,"base_mode":"hypothetical","horizon_months":3,"annual_drift_pct":1,"annual_volatility_pct":15,"paths":1000,"seed":7,"factors":[]}' > output/scenario-input.json
+          goldmind simulate --input output/scenario-input.json --json > output/scenario.json
+          goldmind research "Review these assumptions and uncertainty" --input output/scenario-input.json --freeze --store output/editions.sqlite3 --format markdown > output/research.md
         env:
           LANGCHAIN_TRACING_V2: 'false'
       - uses: actions/upload-artifact@v4
         with:
           name: goldmind-hypothetical-example
-          path: |
-            scenario.json
-            research.json
+          path: output/
+          retention-days: 7

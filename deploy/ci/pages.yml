@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "web/**"
-      - ".github/workflows/pages.yml"
+      - 'web/**'
+      - 'scripts/build-demo.sh'
+      - '.github/workflows/pages.yml'
 permissions:
   contents: read
   pages: write
@@ -15,7 +16,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
-    # Static-only, explicitly hypothetical browser sandbox; no API keys or real price data.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -31,14 +31,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/configure-pages@v5
-      - run: npm ci
-        working-directory: web
-      - run: npm run build
-        working-directory: web
-        env:
-          VITE_STATIC_DEMO: 'true'
+      - run: sh scripts/build-demo.sh
+      - run: mkdir -p _site && cp -R docs/demo _site/demo && touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: _site
       - uses: actions/deploy-pages@v4
         id: deployment

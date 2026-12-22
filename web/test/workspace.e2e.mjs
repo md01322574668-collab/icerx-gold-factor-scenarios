@@ -56,7 +56,18 @@ test('mobile offline workspace adjusts assumptions, freezes, compares and emits 
   {skip:!executablePath},async t=>{
     const {page,errors}=await workspace(t);const requests=[];
     page.on('request',r=>requests.push(r.url()));
-    assert.equal(await page.locator('svg[role=img]').count(),1);
+    await page.locator('#fan svg').waitFor();
+    await page.locator('#contributions svg').waitFor();
+    assert.equal(await page.locator('#fan svg').count(),1);
+    assert.equal(await page.locator('#contributions svg').count(),1);
+    if(process.env.GOLDMIND_TEST_STATIC==='1')assert.equal(await page.locator('#mode option[value=server]').count(),0);
+    await page.locator('#fan').hover({position:{x:135,y:75}});
+    await page.locator('#fan strong').filter({hasText:/Month/}).waitFor();
+    await page.getByText('Accessible percentile data',{exact:true}).click();
+    assert.ok(await page.locator('#fan-table tbody tr').count()>1);
+    await page.getByText('Accessible percentile data',{exact:true}).click();
+    await page.getByRole('button',{name:'Last 6 months'}).click();
+    await page.getByRole('button',{name:'Reset chart zoom'}).click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     const median=await page.locator('#median').textContent();
     await page.getByRole('button',{name:'Freeze version'}).click();
@@ -86,11 +97,34 @@ test('connected browser calls actual server: simulate, freeze two versions, comp
     await page.waitForFunction(()=>document.querySelector('#run-status').textContent.startsWith('API simulation ready'));
     await page.getByRole('button',{name:'Freeze version'}).click();
     await page.waitForFunction(()=>document.querySelector('#freeze-status').textContent.startsWith('API edition stored'));
+    let posts=0,gets=0,interruptedAt;
+    await page.route('**/api/v2/agent/research/stream',async route=>{
+      if(route.request().method()==='POST'){
+        posts++;
+        const full=await route.fetch();
+        assert.equal(full.status(),200);
+        const token=full.headers()['x-goldmind-checkpoint'];
+        assert.match(token,/^[A-Za-z0-9_-]{32}$/);
+        const prefix=(await full.text()).split(/\r?\n\r?\n/,1)[0];
+        interruptedAt=prefix.match(/^id: (\d+)/m)?.[1];
+        assert.ok(interruptedAt);
+        // Simulated client interruption: backend created a true checkpoint; only
+        // the first frame of the real response reaches the browser.
+        return await route.fulfill({status:200,headers:{'content-type':'text/event-stream',
+          'x-goldmind-checkpoint':token},body:prefix+'\n\n'});
+      }
+      gets++;
+      assert.equal(route.request().headers()['last-event-id'],interruptedAt);
+      await route.continue();
+    });
     await page.getByRole('button',{name:'Research stream'}).click();
     await page.getByRole('button',{name:'Run brief'}).click();
+    await page.getByRole('button',{name:'Resume research stream'}).click();
     await page.waitForFunction(()=>document.querySelector('#agent-status').textContent.includes('brief ready'));
     assert.ok((await page.locator('#agent-answer').textContent()).length>40);
     assert.ok(await page.locator('#agent-events li').count()>0);
+    assert.equal(posts,1);assert.equal(gets,1);
+    assert.equal(await page.getByRole('button',{name:'Resume research stream'}).isVisible(),false);
     await page.getByRole('button',{name:'Edition diff'}).click();
     await page.getByRole('button',{name:'Compare editions'}).click();
     await page.waitForFunction(()=>document.querySelector('#compare-results').textContent.includes('Terminal median'));

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sqlite3
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Literal
@@ -15,10 +16,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from icerx_gold.agents import ResearchRequest, adapter_from_env, research_events
+from icerx_gold.agents.checkpoints import CheckpointStore
 from icerx_gold.cli._local import edition_path as default_edition_path
-from icerx_gold.domain import BaseDataProvider
-from icerx_gold.factors import FactorDashboard, dashboard
-from icerx_gold.providers import FredProvider, LocalCsvProvider
+from icerx_gold.domain.exceptions import ProviderFetchError
+from icerx_gold.domain.models import PolicyFeed
+from icerx_gold.factors import FactorDashboard, dashboard, dashboard_async
+from icerx_gold.providers import LocalCsvProvider, configured_fred
+from icerx_gold.providers.policy import FederalReservePolicyProvider
 from icerx_gold.scenarios import ScenarioRequest, ScenarioResult, simulate
 from icerx_gold.scenarios.editions import EditionDiff, EditionMeta, EditionStore, StoredEdition
 
@@ -38,6 +42,7 @@ class ResearchBody(BaseModel):
     )
     mode: RouterMode = "offline"
     debate_rounds: int = Field(default=2, ge=1, le=3)
+    retain_checkpoint: bool = False
 
 
 def _sse(event: str, data: object) -> str:
@@ -46,8 +51,18 @@ def _sse(event: str, data: object) -> str:
 
 def install_goldmind(app: FastAPI, *, edition_path: Path | None = None) -> None:
     """Register additive endpoints, preserving the v1/v2 historical interface."""
+    policy_provider = FederalReservePolicyProvider()
     router = APIRouter(prefix="/api/v2", tags=["GoldMind scenario laboratory"])
     path = edition_path if edition_path is not None else default_edition_path()
+
+    checkpoint_path = os.environ.get("ICERX_GOLD_CHECKPOINT_DB")
+    checkpoints = CheckpointStore(path=Path(checkpoint_path) if checkpoint_path else None)
+    stream_headers = {
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    }
 
     def editions() -> EditionStore:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,20 +137,46 @@ def install_goldmind(app: FastAPI, *, edition_path: Path | None = None) -> None:
         if selected is None and os.environ.get("ICERX_GOLD_FACTORS_CSV"):
             selected = "csv"
         try:
-            provider: BaseDataProvider
             if selected == "csv" and os.environ.get("ICERX_GOLD_FACTORS_CSV"):
                 provider = LocalCsvProvider(Path(os.environ["ICERX_GOLD_FACTORS_CSV"]))
-            elif selected == "fred" and os.environ.get("ICERX_GOLD_FRED_API_KEY"):
-                provider = FredProvider(os.environ["ICERX_GOLD_FRED_API_KEY"])
-            else:
-                raise HTTPException(
-                    503, "Selected factor provider is not configured; no alternative source was substituted."
+                return await asyncio.wait_for(
+                    run_in_threadpool(dashboard, provider, start, end, window=window), timeout=35
                 )
-            return await asyncio.wait_for(
-                run_in_threadpool(dashboard, provider, start, end, window=window), timeout=35
+            if selected == "fred" and os.environ.get("ICERX_GOLD_FRED_API_KEY"):
+                fred = configured_fred(
+                    os.environ["ICERX_GOLD_FRED_API_KEY"], os.environ.get("ICERX_GOLD_FRED_CACHE")
+                )
+                return await asyncio.wait_for(dashboard_async(fred, start, end, window=window), timeout=35)
+            raise HTTPException(
+                503, "Selected factor provider is not configured; no alternative source was substituted."
             )
         except (ValueError, OSError, TimeoutError) as exc:
             raise HTTPException(503, "Factor observations unavailable from the selected source.") from exc
+
+    @router.get("/context/policy-releases", response_model=PolicyFeed)
+    async def policy_releases(limit: Annotated[int, Query(ge=1, le=20)] = 10):
+        """Opt-in network read of recent official monetary-policy release metadata."""
+        if os.environ.get("ICERX_GOLD_ENABLE_FED_POLICY") != "1":
+            raise HTTPException(503, "The official policy release feed is not enabled.")
+        try:
+            return await asyncio.wait_for(run_in_threadpool(policy_provider.fetch, limit), timeout=12)
+        except (ProviderFetchError, TimeoutError) as exc:
+            raise HTTPException(503, "Official Federal Reserve release metadata is unavailable.") from exc
+
+    @router.get("/agent/research/stream")
+    async def replay_research(request: Request):
+        # This unguessable bearer stays in a header, never a URL/access log.
+        token = request.headers.get("x-goldmind-checkpoint", "")
+        try:
+            entry = checkpoints.find(token)
+        except sqlite3.Error as exc:
+            raise HTTPException(503, "Research checkpoint storage is unavailable.") from exc
+        if entry is None:
+            raise HTTPException(404, "Research checkpoint unavailable or expired.")
+        raw = request.headers.get("last-event-id", "0")
+        if not raw.isascii() or not raw.isdecimal() or len(raw) > 2 or int(raw) > len(entry.frames):
+            raise HTTPException(422, "Invalid Last-Event-ID for this checkpoint.")
+        return StreamingResponse(entry.read(int(raw)), media_type="text/event-stream", headers=stream_headers)
 
     @router.post("/agent/research/stream")
     async def research(body: ResearchBody, request: Request):
@@ -155,6 +196,43 @@ def install_goldmind(app: FastAPI, *, edition_path: Path | None = None) -> None:
             mode="llm" if adapter is not None else "deterministic",
             debate_rounds=body.debate_rounds,
         )
+        if body.retain_checkpoint:
+            try:
+                token, checkpoint = checkpoints.open()
+            except OverflowError as exc:
+                raise HTTPException(
+                    429, "Research checkpoint capacity reached; run without retention or retry later."
+                ) from exc
+
+            except sqlite3.Error as exc:
+                raise HTTPException(503, "Research checkpoint storage is unavailable.") from exc
+
+            async def capture():
+                terminal_error = None
+                try:
+                    async with asyncio.timeout(60):
+                        result = await run_in_threadpool(simulate, body.scenario)
+                        async for event in research_events(review, result, adapter=adapter):
+                            checkpoint.append(_sse(event.event, event.data))
+                except Exception:
+                    terminal_error = _sse(
+                        "error", {"code": "checkpoint_failed", "message": "Research could not complete."}
+                    )
+                finally:
+                    try:
+                        checkpoint.terminate(terminal_error)
+                    except sqlite3.Error:
+                        # The original in-process client still sees the computed report.
+                        # After a restart the durable prefix is reported as interrupted.
+                        pass
+
+            checkpoint.producer = asyncio.create_task(capture())
+            return StreamingResponse(
+                checkpoint.read(0),
+                media_type="text/event-stream",
+                headers={**stream_headers, "X-GoldMind-Checkpoint": token},
+            )
+
         result = await run_in_threadpool(simulate, body.scenario)
 
         async def event_stream():
@@ -177,11 +255,7 @@ def install_goldmind(app: FastAPI, *, edition_path: Path | None = None) -> None:
         return StreamingResponse(
             event_stream(),
             media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-store",
-                "X-Accel-Buffering": "no",
-                "X-Content-Type-Options": "nosniff",
-            },
+            headers=stream_headers,
         )
 
     app.include_router(router)

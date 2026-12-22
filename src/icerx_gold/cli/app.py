@@ -7,7 +7,7 @@ import json
 import sqlite3
 from ipaddress import ip_address
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import typer
 from pydantic import BaseModel, ValidationError
@@ -147,16 +147,33 @@ def research(
     input_path: Input = None,
     debate_rounds: Annotated[int, typer.Option("--debate-rounds", min=1, max=3)] = 1,
     as_json: JsonFlag = False,
+    output_format: Annotated[Literal["json", "markdown"] | None, typer.Option("--format")] = None,
+    freeze_edition: Annotated[
+        bool, typer.Option("--freeze", help="Freeze the verified scenario locally.")
+    ] = False,
+    store: Store = None,
 ) -> None:
-    """Run deterministic offline research with approved evidence, never an LLM."""
-    from ._research import offline_research
+    """Run an offline evidence review of a hypothetical scenario."""
+    from ._research import markdown_report, offline_research
 
+    if as_json and output_format == "markdown":
+        _stop("Use either --json or --format markdown.")
+    if store is not None and not freeze_edition:
+        _stop("--store applies to research --freeze.")
     scenario = _request(input_path)
     try:
         report = asyncio.run(offline_research(scenario, debate_rounds, question))
+        if freeze_edition:
+            candidate = simulate(scenario)
+            if report["run_sha256"] != candidate.run_sha256:
+                raise ValueError("Research and scenario identities differ.")
+            report["edition"] = open_edition_store(store).freeze(candidate).model_dump(mode="json")
     except (ValueError, OSError, sqlite3.Error):
         _stop("Deterministic research did not complete.")
-    _emit(report, as_json, "Deterministic review (no model or external network required).")
+    if output_format == "markdown":
+        typer.echo(markdown_report(report))
+    else:
+        _emit(report, as_json or output_format == "json", "Deterministic offline scenario review.")
 
 
 @app.command()

@@ -6,9 +6,9 @@ import json
 from hashlib import sha256
 from math import cos, exp, floor, log, pi, sqrt
 from random import Random
-from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from ..domain.models import FactorAssumption as FactorAssumption
+from ..domain.models import FanPoint, ScenarioRequest, ScenarioResult
 
 ALGORITHM = "gbm-monthly-box-muller-linear-quantiles-v1"
 PERCENTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -25,54 +25,6 @@ def canonical_bytes(obj) -> bytes:
     return json.dumps(
         obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode()
-
-
-class FactorAssumption(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    name: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,39}$")]
-    shock_pct: float = Field(strict=True, allow_inf_nan=False, ge=-100, le=100)
-    elasticity: float = Field(strict=True, allow_inf_nan=False, ge=-5, le=5)
-
-
-class ScenarioRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, validate_default=True)
-    base_price: float = Field(default=100, strict=True, allow_inf_nan=False, ge=0.01, le=1_000_000)
-    base_mode: Literal["hypothetical", "operator_assumption"] = "hypothetical"
-    horizon_months: int = Field(default=12, strict=True, ge=1, le=60)
-    annual_drift_pct: float = Field(default=3, strict=True, allow_inf_nan=False, ge=-50, le=50)
-    annual_volatility_pct: float = Field(default=15, strict=True, allow_inf_nan=False, ge=0, le=150)
-    paths: int = Field(default=500, strict=True, ge=100, le=3000)
-    seed: int = Field(default=42, strict=True, ge=0, le=2**32 - 1)
-    factors: tuple[FactorAssumption, ...] = Field(default=(), max_length=8)
-
-    @model_validator(mode="after")
-    def valid_total(self):
-        if len({x.name for x in self.factors}) != len(self.factors):
-            raise ValueError("Provide unique factor names.")
-        if not -100 <= self.annual_drift_pct + sum(x.shock_pct * x.elasticity for x in self.factors) <= 100:
-            raise ValueError("Effective annual drift must be within -100 to 100 percent.")
-        return self
-
-
-class FanPoint(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    month: int
-    p05: float
-    p25: float
-    p50: float
-    p75: float
-    p95: float
-
-
-class ScenarioResult(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    mode: Literal["hypothetical_simulation"] = "hypothetical_simulation"
-    request: ScenarioRequest
-    algorithm: str
-    effective_annual_drift_pct: float
-    fan: tuple[FanPoint, ...]
-    limitations: tuple[str, ...]
-    run_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 def _quantile(values: list[float], q: float) -> float:

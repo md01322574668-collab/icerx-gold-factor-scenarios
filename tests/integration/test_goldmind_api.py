@@ -122,3 +122,46 @@ def test_explicit_local_provider(client, tmp_path, monkeypatch):
         ).status_code
         == 503
     )
+
+
+def test_opt_in_checkpoint_replays_exact_suffix_without_resimulation(client, monkeypatch):
+    endpoint = "/api/v2/agent/research/stream"
+    response = client.post(
+        endpoint, json={"scenario": sample(), "retain_checkpoint": True, "question": "nonpublic sentinel"}
+    )
+    assert response.status_code == 200
+    token = response.headers["x-goldmind-checkpoint"]
+    frames = response.text.strip().split("\n\n")
+    assert len(frames) == 9 and frames[-1].startswith("id: 9\nevent: result")
+    assert "nonpublic sentinel" not in response.text
+
+    def fail(*_):
+        pytest.fail("Replay must not run a simulation")
+
+    monkeypatch.setattr("icerx_gold.api.routes.simulate", fail)
+    headers = {"X-GoldMind-Checkpoint": token, "Last-Event-ID": "3"}
+    replay = client.get(endpoint, headers=headers)
+    assert replay.status_code == 200
+    assert replay.text.strip().split("\n\n") == frames[3:]
+    assert replay.headers["cache-control"] == "no-store"
+    assert client.get(endpoint, headers={**headers, "Last-Event-ID": "99"}).status_code == 422
+    assert client.get(endpoint).status_code == 404
+
+
+def test_durable_replay_across_app_instances(tmp_path, monkeypatch):
+    monkeypatch.setenv("ICERX_GOLD_CHECKPOINT_DB", str(tmp_path / "checkpoints.sqlite"))
+    endpoint = "/api/v2/agent/research/stream"
+    with TestClient(create_app(edition_path=tmp_path / "editions.sqlite")) as first:
+        response = first.post(
+            endpoint,
+            json={"scenario": sample(), "retain_checkpoint": True, "question": "private query sentinel"},
+        )
+    assert response.status_code == 200
+    token = response.headers["x-goldmind-checkpoint"]
+    database = (tmp_path / "checkpoints.sqlite").read_bytes()
+    assert token.encode() not in database
+    assert b"private query sentinel" not in database
+    with TestClient(create_app(edition_path=tmp_path / "editions.sqlite")) as second:
+        replay = second.get(endpoint, headers={"X-GoldMind-Checkpoint": token, "Last-Event-ID": "3"})
+    assert replay.status_code == 200
+    assert replay.text == "\n\n".join(response.text.split("\n\n")[3:])

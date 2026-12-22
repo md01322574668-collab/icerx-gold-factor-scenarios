@@ -27,22 +27,24 @@ export function validateSimulation(payload: unknown): Simulation {
   return {...v, fan} as unknown as Simulation;
 }
 
-export interface StreamFrame {event: string; data: unknown}
+export interface StreamFrame {event: string; data: unknown; id?: number}
 export async function readEventStream(stream: ReadableStream<Uint8Array>, onFrame: (frame: StreamFrame) => void) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buffer = '', size = 0;
   const handle = (packet: string) => {
     let event = 'message';
+    let id:number|undefined;
     const data: string[] = [];
     for (const line of packet.split(/\r?\n/)) {
       if (line.startsWith('event:')) event = line.slice(6).trim();
+      if (line.startsWith('id:') && /^\d{1,9}$/.test(line.slice(3).trim())) id=Number(line.slice(3).trim());
       if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
     }
     if (data.length) {
       let parsed: unknown;
       try { parsed = JSON.parse(data.join('\n')); } catch { throw Error('Invalid JSON event from service.'); }
-      onFrame({event, data: parsed});
+      onFrame({event, data: parsed, ...(id===undefined?{}:{id})});
     }
   };
   try {

@@ -46,8 +46,9 @@
         <div class="lab-grid">
           <article class="card chart">
             <div class="card-title"><div><p class="eyebrow">DISTRIBUTION</p><h2>Scenario fan</h2></div><span id="chart-mode" class="tag">Local simulation</span></div>
-            <p class="muted small">Simulated paths under these assumptions, not forecast probabilities.</p>
-            <div id="fan" class="fan"></div>
+            <p class="muted small">Simulated paths, not forecast probabilities. Hover or tap a month for percentiles.</p>
+            <div id="fan" class="fan" role="img" aria-label="Hypothetical percentile fan chart. Data table follows."></div>
+            <div class="chart-actions"><button id="fan-focus" type="button">Last 6 months</button><button id="fan-reset" type="button">Reset chart zoom</button></div>
             <div class="legend"><span><i></i> P05–P95</span><span><i></i> P25–P75</span><span><i></i> Median</span></div>
             <details><summary>Accessible percentile data</summary><div class="table-scroll" id="fan-table"></div></details>
           </article>
@@ -63,8 +64,9 @@
           </article>
           <article class="card contribution">
             <div class="card-title"><div><p class="eyebrow">ATTRIBUTION</p><h2>Factor contribution</h2></div><span class="tag">percentage points</span></div>
-            <div id="contributions" aria-label="Factor contributions"></div>
-            <p class="muted small">Contribution is scenario shock × fixed elasticity. Coefficients illustrate the method; they are not fitted estimates.</p>
+            <div id="contributions" class="waterfall" role="img" aria-label="Waterfall of hypothetical factors from baseline drift to effective drift. Data table follows."></div>
+            <details><summary>Accessible factor contribution data</summary><div class="table-scroll" id="contributions-table"></div></details>
+            <p class="muted small">Colored bars show each factor effect; pale bars mark the start and total. Effects use shock × fixed elasticity, not fitted estimates.</p>
           </article>
           <article class="card provenance">
             <div class="card-title"><div><p class="eyebrow">DATA POLICY</p><h2>Provenance</h2></div></div>
@@ -95,7 +97,9 @@
             <label for="agent-mode">Research mode</label>
             <select id="agent-mode"><option value="offline">Deterministic brief</option><option value="llm">Configured model</option></select>
             <button type="button" id="start-research" class="primary">Run brief</button><button type="button" id="stop-research" disabled>Cancel</button>
+            <button type="button" id="resume-research" hidden>Resume research stream</button>
           </div>
+          <p class="muted small">Connected streams can retain a short-lived server checkpoint where supported. Resume retries the same run, never starts a new one.</p>
           <p id="agent-status" class="muted" role="status"></p>
           <ol class="event-list" id="agent-events" aria-label="Research stages"></ol>
           <pre id="agent-answer" class="terminal" aria-live="polite">No brief yet.</pre>

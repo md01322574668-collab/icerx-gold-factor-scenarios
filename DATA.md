@@ -52,3 +52,30 @@ answer different questions. Keep all three when citing an export. A descriptive
 interpretation is not a new observation, and any illustrative or hypothetical
 inputs must stay separate from World Bank data. A missing source or quote must
 never be represented as zero, a model estimate, or a fabricated citation.
+
+## Macro factor observations
+
+The FRED provider uses the [official series observations API](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
+with an operator-provided key. Built-in series:
+
+| Series | Interpretation |
+|---|---|
+| [DFII10](https://fred.stlouisfed.org/series/DFII10) | 10-year inflation-indexed Treasury constant maturity yield (%) |
+| [DTWEXBGS](https://fred.stlouisfed.org/series/DTWEXBGS) | Nominal broad U.S. dollar index |
+| [T10YIE](https://fred.stlouisfed.org/series/T10YIE) | 10-year breakeven inflation rate (%) |
+
+Each factor compares its latest available value with a trailing window of prior
+observations. Factor scores are descriptive, and signed directions are explicit
+assumptions rather than estimated gold-price sensitivities. The source is
+historical and revision-aware, not a vintage database or live quote service.
+Exact-window caching preserves the original acquisition timestamp and digest.
+Operator-provided CSV observations are identified as local and unverified.
+
+## Monetary-policy context
+
+The optional [Federal Reserve Board monetary-policy RSS feed](https://www.federalreserve.gov/feeds/press_monetary.xml)
+supplies recent official release titles, timestamps and links. The API retains
+the feed's acquisition time and fingerprint; the source is separate from the
+numerical scenario and does not create a sentiment score. The project distributes
+no feed archive or third-party market series. Refer to the original publisher
+for full announcement text.
