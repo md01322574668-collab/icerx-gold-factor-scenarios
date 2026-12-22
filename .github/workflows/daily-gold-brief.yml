@@ -1,0 +1,42 @@
+name: Weekday scenario example
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 22 * * 1-5'
+
+# This is an offline example artifact, not a public or automated market report.
+permissions:
+  contents: read
+
+concurrency:
+  group: goldmind-research-example
+  cancel-in-progress: false
+
+jobs:
+  example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked minimal application
+        run: uv sync --locked --no-editable --python 3.12
+      - name: Generate deterministic example, no observed market data
+        env:
+          LANGCHAIN_TRACING_V2: 'false'
+          LANGSMITH_TRACING: 'false'
+        run: uv run --no-sync python scripts/generate_example_brief.py --output "${{ runner.temp }}/goldmind-example"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: goldmind-hypothetical-example-${{ github.run_id }}
+          path: ${{ runner.temp }}/goldmind-example
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,93 @@
+name: Static research demo
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
+    branches: [main]
+
+# Build unprivileged; grant the deployment job only the Pages/OIDC privileges
+# it needs. A successful main-branch push Verify run unlocks publication.
+permissions: {}
+concurrency:
+  group: goldmind-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      current: ${{ steps.freshness.outputs.current }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Do not publish stale Verify reruns
+        id: freshness
+        run: |
+          current_sha="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if test "$(git rev-parse HEAD)" = "$current_sha"; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Verified commit is no longer the main branch tip; skipping deployment."
+          fi
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.freshness.outputs.current == 'true'
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        if: steps.freshness.outputs.current == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        if: steps.freshness.outputs.current == 'true'
+      - name: Rebuild and verify the committed demo
+        if: steps.freshness.outputs.current == 'true'
+        run: |
+          sh scripts/build-demo.sh
+          test -z "$(git status --porcelain -- docs/demo)" || {
+            echo "::error::Static demo differs from the reviewed source revision"
+            git status --short -- docs/demo
+            exit 1
+          }
+      - name: Assemble site with its root redirect
+        if: steps.freshness.outputs.current == 'true'
+        run: |
+          mkdir -p _site
+          cp -a docs/. _site/
+          touch _site/.nojekyll
+          test -f _site/index.html
+          test -f _site/demo/index.html
+          printf '{"source_commit":"%s"}\n' "$(git rev-parse HEAD)" > _site/build-info.json
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        if: steps.freshness.outputs.current == 'true'
+        with:
+          path: _site
+  deploy:
+    needs: build
+    if: needs.build.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment
