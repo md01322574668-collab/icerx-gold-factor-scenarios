@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+
+- Modular FastAPI routers, explicit dependencies, readiness and bounded historical observations.
+- Five-factor research profile with opt-in geopolitical and managed-money positioning observations; operator-owned market data and official news metadata.
+- Shared SQLite repositories, bilingual role templates and research reports, compatible CLI and SSE.
+- Lightweight static chart renderer, connected ECharts terminal, optimized demonstration asset.
+- Locked verification, Docker smoke, Pages artifact deployment, and scheduled reproducible illustrative report artifact.
+- Legacy Python import warnings with migration guidance; UV MCPB, registry metadata and pinned desktop-client launch configuration.
+
 ## 2.2.0
 
 - Consolidate scenario, factor, edition, provider and research contracts in the domain package.

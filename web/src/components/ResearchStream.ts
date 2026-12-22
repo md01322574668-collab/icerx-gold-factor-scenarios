@@ -16,25 +16,39 @@ export function mountResearchStream(store:Store){
   function controls(){
     button('start-research').disabled=!!pending;button('stop-research').disabled=!pending;
     button('resume-research').hidden=!checkpoint||!!pending;
+    select('agent-language').disabled=!!pending;
+    select('agent-context').disabled=!!pending;
+    select('agent-mode').disabled=!!pending;
+    byId('context-picker').hidden=store.current.mode==='local';
   }
   function reset(){
     byId('agent-events').replaceChildren();put('agent-answer','');
     byId('brief-evidence').replaceChildren();byId('evidence-panel').hidden=true;
   }
-  function local(){
-    appendStage('Read active hypothetical assumptions');appendStage('Summarize deterministic effects');
+  function local(language:api.BriefLanguage){
     const {result}=store.current,end=result.fan.at(-1)!;
-    status('Local deterministic brief · no model or network.');
-    put('agent-answer',`At month ${end.month}, the illustrative terminal median is ${fmt.format(end.p50)}. Annual model drift is ${sign(result.effective_annual_drift_pct,2)}%. This result depends on the chosen input assumptions, is not a market quote, and does not predict actual trading outcomes.`);
+    if(language==='zh'){
+      appendStage('读取当前假设情景');appendStage('总结确定性因素影响');
+      status('本地确定性简报 · 不调用模型或网络。');
+      put('agent-answer',`第 ${end.month} 个月，假设情景的期末指数中位数为 ${fmt.format(end.p50)}。模型年化漂移率为 ${sign(result.effective_annual_drift_pct,2)}%。结果取决于选定的输入假设，不是市场报价，也不预测实际交易结果。`);
+    }else{
+      appendStage('Read active hypothetical assumptions');appendStage('Summarize deterministic effects');
+      status('Local deterministic brief · no model or network.');
+      put('agent-answer',`At month ${end.month}, the illustrative terminal median is ${fmt.format(end.p50)}. Annual model drift is ${sign(result.effective_annual_drift_pct,2)}%. This result depends on the chosen input assumptions, is not a market quote, and does not predict actual trading outcomes.`);
+    }
+    byId('agent-answer').lang=language==='zh'?'zh-CN':'en';
   }
   async function run(resume=false){
     if(pending||(resume&&!checkpoint))return;
     const agentMode=select('agent-mode').value==='llm'?'llm':'offline';
+    const language:api.BriefLanguage=select('agent-language').value==='zh'?'zh':'en';
+    const selected=select('agent-context').value;
+    const context:api.BriefContext=selected==='illustrative_news'||selected==='official_news'?selected:'none';
     if(!resume){checkpoint=null;controls();reset()}
     if(!store.fresh&&!resume){status('Run the current scenario first. Nothing was sent.');return}
     if(store.current.mode==='local'){
       if(agentMode==='llm'){status('Configured model requires Connected API. Nothing was sent.');return}
-      local();return;
+      local(language);return;
     }
     const ctrl=new AbortController();pending=ctrl;store.setResearch('running');controls();
     status(resume?'Resuming the same research stream…':
@@ -56,11 +70,13 @@ export function mountResearchStream(store:Store){
       const answer=asText(d.answer);
       if(!answer.trim()){serverTerminated=true;throw Error('No research brief text returned.')}
       put('agent-answer',[answer,asText(d.disclaimer)].filter(Boolean).join('\n\n').slice(0,18_000));
+      byId('agent-answer').lang=d.language==='zh'?'zh-CN':'en';
       const citations=Array.isArray(d.evidence)?d.evidence.slice(0,20):[];
       if(citations.length){
         byId('brief-evidence').replaceChildren(...citations.map(raw=>{
           const e=obj(raw),li=document.createElement('li');
-          li.textContent=[asText(e.title)||asText(e.label),asText(e.source_mode),asText(e.details)]
+          li.textContent=[asText(e.title)||asText(e.label),asText(e.source_mode),asText(e.details),
+            asText(e.published_at),asText(e.retrieved_at),asText(e.source_sha256),asText(e.url)]
             .filter(Boolean).join(' · ').slice(0,1200);
           return li;
         }));
@@ -72,7 +88,7 @@ export function mountResearchStream(store:Store){
     const prior=checkpoint;
     try{
       if(resume&&prior)await api.resumeBrief(prior.token,prior.cursor,ctrl.signal,handle);
-      else await api.brief(store.current.result.request,agentMode,input('research-question').value,ctrl.signal,handle,
+      else await api.brief(store.current.result.request,agentMode,input('research-question').value,language,context,ctrl.signal,handle,
         token=>{if(!ctrl.signal.aborted)checkpoint={token,cursor:0}});
       if(!finished)throw Error('Stream ended without a complete brief.');
       checkpoint=null;

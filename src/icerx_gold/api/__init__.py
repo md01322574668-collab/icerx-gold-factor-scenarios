@@ -1,5 +1,5 @@
 """GoldMind scenario, research and local edition HTTP interface."""
 
-from .routes import install_goldmind
+from .app import create_app, install_goldmind
 
-__all__ = ["install_goldmind"]
+__all__ = ["create_app", "install_goldmind"]

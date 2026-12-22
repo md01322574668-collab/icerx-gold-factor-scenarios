@@ -48,10 +48,13 @@ async function consume(response:Response, onFrame:(frame:StreamFrame)=>void){
     throw Error('Service did not return an event stream.');
   await readEventStream(response.body,onFrame);
 }
-export async function brief(scenario:Scenario,mode:'offline'|'llm',question:string,signal:AbortSignal,
+export type BriefLanguage='en'|'zh';
+export type BriefContext='none'|'illustrative_news'|'official_news';
+export async function brief(scenario:Scenario,mode:'offline'|'llm',question:string,language:BriefLanguage,
+                            context:BriefContext,signal:AbortSignal,
                             onFrame:(frame:StreamFrame)=>void,onCheckpoint:(token:string)=>void){
   const response=await call(STREAM,{
-    ...post({scenario,mode,debate_rounds:1,retain_checkpoint:true,...(question.trim()?{question:question.trim()}: {})},'text/event-stream'),
+    ...post({scenario,mode,language,context,debate_rounds:1,retain_checkpoint:true,...(question.trim()?{question:question.trim()}: {})},'text/event-stream'),
     signal,
   },90_000);
   const token=response.headers.get('X-GoldMind-Checkpoint');

@@ -41,6 +41,8 @@ def _result(start: date, end: date, window: int, output: list[FactorReading]) ->
             "The signed score is an assumed descriptive direction mapping, not a learned coefficient, signal, or recommendation.",
             "The broad dollar index is not DXY. Breakeven inflation is market-implied and has no assumed gold direction here.",
             "No composite score or model drift is inferred from these historical summaries.",
+            "Geopolitical risk and futures positioning are distinct proxies, not forecasts or calibrated gold effects.",
+            "Observation dates may precede publication or revisions; the dashboard is not an as-known-at-the-time backtest.",
         ],
     )
 

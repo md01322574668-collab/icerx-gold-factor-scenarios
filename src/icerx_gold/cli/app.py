@@ -13,6 +13,7 @@ import typer
 from pydantic import BaseModel, ValidationError
 from rich.console import Console
 
+from icerx_gold.domain.research import ContextMode, Language
 from icerx_gold.scenarios import ScenarioRequest, ScenarioResult, simulate
 
 from ._local import edition_path, open_edition_store, read_json_bytes
@@ -146,6 +147,11 @@ def research(
     ] = "",
     input_path: Input = None,
     debate_rounds: Annotated[int, typer.Option("--debate-rounds", min=1, max=3)] = 1,
+    language: Annotated[Language, typer.Option("--language", help="Report language (en or zh).")] = "en",
+    context: Annotated[
+        ContextMode,
+        typer.Option("--context", help="Opt-in context; official news also needs operator enablement."),
+    ] = "none",
     as_json: JsonFlag = False,
     output_format: Annotated[Literal["json", "markdown"] | None, typer.Option("--format")] = None,
     freeze_edition: Annotated[
@@ -162,7 +168,9 @@ def research(
         _stop("--store applies to research --freeze.")
     scenario = _request(input_path)
     try:
-        report = asyncio.run(offline_research(scenario, debate_rounds, question))
+        report = asyncio.run(
+            offline_research(scenario, debate_rounds, question, language=language, context=context)
+        )
         if freeze_edition:
             candidate = simulate(scenario)
             if report["run_sha256"] != candidate.run_sha256:

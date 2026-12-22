@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
-from fastapi.middleware.cors import CORSMiddleware
 
 from icerx_gold.api import install_goldmind
+from icerx_gold.api.app import new_app
 
 from .gold_cache import Repository
 from .gold_models import Month, QualityReport, Report, Source, Window
@@ -19,28 +19,7 @@ Months = Annotated[int, Query(ge=3, le=600)]
 
 def create_app(store: Repository | None = None, *, edition_path: Path | None = None) -> FastAPI:
     store = store if store is not None else repository()
-    app = FastAPI(
-        title="icerx Gold and Commodity Comparison",
-        version="2.2.0",
-        description=(
-            "Historical monthly comparables from the World Bank Pink Sheet. "
-            "Correlations are descriptive and not forecasts or trading signals."
-        ),
-    )
-
-    # Only local development origins; production uses the same-origin web proxy.
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:4173",
-            "http://127.0.0.1:4173",
-        ],
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
-        allow_credentials=False,
-    )
+    app = new_app()
 
     def window(start: Month | None = None, end: Month | None = None, months: Months = 24) -> Window:
         return Window(start=start, end=end, months=months)

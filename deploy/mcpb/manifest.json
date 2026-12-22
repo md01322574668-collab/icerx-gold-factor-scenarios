@@ -1,0 +1,28 @@
+{
+  "manifest_version": "0.4",
+  "name": "goldmind",
+  "display_name": "GoldMind",
+  "version": "3.0.0",
+  "description": "Local hypothetical gold scenarios, evidence briefs and edition comparison.",
+  "author": {"name": "Charlotte Taylor", "url": "https://github.com/md01322574668-collab"},
+  "repository": {"type": "git", "url": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git"},
+  "license": "MIT",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/icerx_gold/mcp/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--locked", "--extra", "mcp", "--directory", "${__dirname}", "goldmind-mcp"]
+    }
+  },
+  "tools": [
+    {"name": "simulate_scenario", "description": "Compute a seeded hypothetical scenario."},
+    {"name": "list_editions", "description": "Read local edition metadata."},
+    {"name": "compare_editions", "description": "Compare stored scenario editions."},
+    {"name": "research", "description": "Generate a deterministic evidence brief in English or Chinese."}
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {"python": ">=3.11"}
+  }
+}

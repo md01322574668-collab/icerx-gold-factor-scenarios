@@ -166,6 +166,12 @@ def test_stdio_mcp_official_client_scoped_read_only(tmp_path):
                     assert research.structuredContent["mode"] == "deterministic"
                     assert research.structuredContent["model_used"] is False
                     assert research.structuredContent["evidence"]
+                    zh = await session.call_tool("research", {"language": "zh"})
+                    assert not zh.isError
+                    assert zh.structuredContent["language"] == "zh"
+                    assert any("\u4e00" <= c <= "\u9fff" for c in zh.structuredContent["answer"])
+                    invalid_lang = await session.call_tool("research", {"language": "xx"})
+                    assert invalid_lang.isError
 
     asyncio.run(inspect())
     assert path.read_bytes() == before

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from math import isfinite
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+Language = Literal["en", "zh"]
+ContextMode = Literal["none", "official_news", "illustrative_news"]
 Mode = Literal["deterministic", "replay", "llm"]
 Stage = Literal["quant", "sentiment", "debate", "strategist"]
 Role = Literal["quant", "sentiment", "bull", "bear", "strategist"]
@@ -18,6 +22,14 @@ class ResearchRequest(BaseModel):
     question: str = Field(default="", max_length=1000)
     mode: Mode = "deterministic"
     debate_rounds: int = Field(default=2, ge=1, le=3)
+    language: Language = "en"
+    context: ContextMode = "none"
+
+    @model_validator(mode="after")
+    def validate_context(self):
+        if self.mode == "replay" and self.context == "official_news":
+            raise ValueError("Offline replay cannot request official news.")
+        return self
 
 
 class ResearchEvent(BaseModel):
@@ -31,9 +43,60 @@ class Evidence(BaseModel):
     title: str
     url: str | None = None
     retrieved_at: str | None = None
+    published_at: str | None = None
+    recorded_at: str | None = None
+    time_basis: Literal["published", "updated", "illustrative"] | None = None
+    source_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     details: str
-    source_mode: Literal["hypothetical_simulation", "supplied_assumptions", "scope_limit"]
+    source_mode: Literal[
+        "hypothetical_simulation",
+        "supplied_assumptions",
+        "scope_limit",
+        "official_news_metadata",
+        "illustrative_news",
+    ]
     run_sha256: str
+
+    @model_validator(mode="after")
+    def validate_metadata(self):
+        if self.source_mode == "illustrative_news":
+            if any((self.url, self.published_at, self.recorded_at, self.retrieved_at, self.source_sha256)):
+                raise ValueError("Illustrations cannot claim actual publication provenance.")
+            if self.time_basis != "illustrative":
+                raise ValueError("Synthetic metadata requires an illustrative time basis.")
+        elif self.source_mode == "official_news_metadata":
+            parsed = urlsplit(self.url or "")
+            if (
+                parsed.scheme != "https"
+                or parsed.hostname not in {"www.federalreserve.gov", "www.gov.uk"}
+                or parsed.username
+                or parsed.password
+                or not self.retrieved_at
+                or not self.source_sha256
+            ):
+                raise ValueError("Official metadata requires attributed source provenance.")
+            timestamps = [self.published_at, self.recorded_at, self.retrieved_at]
+            if any(datetime.fromisoformat(value).utcoffset() is None for value in timestamps if value):
+                raise ValueError("Official metadata timestamps must include timezones.")
+            if self.time_basis == "published" and (
+                not self.published_at or self.published_at != self.recorded_at
+            ):
+                raise ValueError("Published metadata must retain its publication timestamp.")
+            if self.time_basis == "updated" and (
+                not self.recorded_at
+                or (
+                    self.published_at
+                    and datetime.fromisoformat(self.published_at) > datetime.fromisoformat(self.recorded_at)
+                )
+            ):
+                raise ValueError(
+                    "Update metadata must retain its update time and any independently provided publication time."
+                )
+            if self.time_basis is None and (self.published_at or self.recorded_at):
+                raise ValueError("Source manifests cannot claim event timestamps.")
+            if self.time_basis == "illustrative":
+                raise ValueError("Official metadata cannot be illustrative.")
+        return self
 
 
 class Finding(BaseModel):
@@ -99,6 +162,8 @@ class ResearchReport(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     mode: Mode
     engine: Literal["langgraph", "builtin_state_machine"]
+    language: Language = "en"
+    context: ContextMode = "none"
     answer: str
     emphasis: str
     model_used: bool
@@ -116,6 +181,17 @@ class ResearchReport(BaseModel):
             item.run_sha256 != self.run_sha256 for item in self.evidence
         ):
             raise ValueError("Evidence IDs and simulation provenance must be consistent.")
+        context_kinds = {item.source_mode for item in self.evidence} & {
+            "official_news_metadata",
+            "illustrative_news",
+        }
+        expected = {
+            "none": set(),
+            "official_news": {"official_news_metadata"},
+            "illustrative_news": {"illustrative_news"},
+        }[self.context]
+        if not context_kinds <= expected:
+            raise ValueError("Research context provenance must match the requested source.")
         if any(not set(item.evidence_ids) <= ids for item in self.findings):
             raise ValueError("Every finding must cite registered evidence.")
         if self.stages != ["quant", "sentiment", "debate", "strategist"]:

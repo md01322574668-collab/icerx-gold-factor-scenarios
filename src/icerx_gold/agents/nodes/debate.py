@@ -1,53 +1,36 @@
-"""Opposing evidence-based cases across bounded rounds."""
+"""Opposing evidence-based cases using versioned role templates."""
 
-from ..models import Finding, ScenarioEvidence
+from ..models import Finding, Language, ScenarioEvidence
+from ..prompts import render_role
 from .evidence import _finding, _format
 
 
-def _debate(s: ScenarioEvidence, rounds: int) -> list[Finding]:
+def _debate(s: ScenarioEvidence, rounds: int, language: Language = "en") -> list[Finding]:
     last, base = s.fan[-1], s.request.base_price
+    if language == "zh":
+        up_cmp = "高于" if last.p95 > base else "不高于"
+        down_cmp = "低于" if last.p05 < base else "不低于"
+    else:
+        up_cmp = "exceeds" if last.p95 > base else "does not exceed"
+        down_cmp = "falls below" if last.p05 < base else "does not fall below"
     rows = [
         (
-            (
-                f"The upper simulated endpoint is {_format(last.p95)}. It "
-                f"{'exceeds' if last.p95 > base else 'does not exceed'} the supplied baseline of {_format(base)}. "
-                "An upside path is conditional on the inputs, not a claim about direction."
-            ),
-            (
-                f"The lower simulated endpoint is {_format(last.p05)}. It "
-                f"{'falls below' if last.p05 < base else 'does not fall below'} the supplied baseline of {_format(base)}. "
-                "This is not a price floor."
-            ),
+            {"upper": _format(last.p95), "baseline": _format(base), "comparison": up_cmp},
+            {"lower": _format(last.p05), "baseline": _format(base), "comparison": down_cmp},
             ["E1", "E2"],
         ),
         (
-            (
-                f"The modeled median is {_format(last.p50)}. The central output is interpretable only "
-                "together with the drift and volatility assumptions, not as a price target."
-            ),
-            (
-                f"The modeled middle half runs from {_format(last.p25)} to {_format(last.p75)}. "
-                "The path spread does not quantify real-world model error."
-            ),
+            {"median": _format(last.p50)},
+            {"p25": _format(last.p25), "p75": _format(last.p75)},
             ["E1", "E2", "E3"],
         ),
-        (
-            (
-                "The reported effective drift is the engine's conditional input summary. "
-                "Different user-selected assumptions can reverse the interpretation."
-            ),
-            (
-                "No independently verified positioning, sentiment, or external shock data "
-                "are in the record. No directional call follows."
-            ),
-            ["E3", "E4"],
-        ),
+        ({}, {}, ["E3", "E4"]),
     ]
     return [
         item
         for i, (up, down, ids) in enumerate(rows[:rounds], 1)
         for item in (
-            _finding("debate", "bull", up, list(ids), i),
-            _finding("debate", "bear", down, list(ids), i),
+            _finding("debate", "bull", render_role("bull", language, f"round{i}", **up), list(ids), i),
+            _finding("debate", "bear", render_role("bear", language, f"round{i}", **down), list(ids), i),
         )
     ]

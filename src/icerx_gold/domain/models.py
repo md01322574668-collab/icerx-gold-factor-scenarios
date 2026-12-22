@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 Finite = Annotated[float, Field(allow_inf_nan=False, strict=True, ge=-1e12, le=1e12)]
-Mode = Literal["fred_observed", "local_unverified"]
+Mode = Literal["fred_observed", "local_unverified", "cftc_observed", "gpr_observed"]
 
 
 class Observation(BaseModel):

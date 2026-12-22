@@ -2,6 +2,7 @@
 
 from ..llm import AdapterError, ModelAdapter, ModelChoice
 from ..models import ResearchRequest
+from ..prompts import render_role
 from ..state import State
 from .evidence import _finding
 
@@ -39,12 +40,7 @@ def strategist_node(request: ResearchRequest, adapter: ModelAdapter | None, allo
             # Scripted deterministic acceptance example, never a model record.
             selected = ["E4", "E1", "E2", "E3"]
             emphasis = "uncertainty"
-        interpretation = {
-            "balance": "Read the upper and lower modeled endpoints together, then inspect the assumptions.",
-            "upside": "Inspect the upper modeled endpoint without treating it as a target; review the lower endpoint too.",
-            "downside": "Inspect the lower modeled endpoint without treating it as a floor; review the upper endpoint too.",
-            "uncertainty": "Prioritize what was not measured, then compare the conditional outcomes and assumptions.",
-        }[emphasis]
+        interpretation = render_role("strategist", request.language, emphasis)
         return {
             "emphasis": emphasis,
             "selected": selected,

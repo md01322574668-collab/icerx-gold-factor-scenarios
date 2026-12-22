@@ -11,7 +11,7 @@
   <a class="skip" href="#main">Skip to workspace</a>
   <header class="mast">
     <a class="brand" href="#" aria-label="GoldMind home"><span class="mark" aria-hidden="true">◈</span> GoldMind</a>
-    <div class="mast-title">MACRO RESEARCH TERMINAL <span> / V2</span></div>
+    <div class="mast-title">MACRO RESEARCH TERMINAL <span> / V3</span></div>
     <div class="mast-right">
       <label for="mode" class="sr">Data and computation mode</label>
       <select id="mode">
@@ -96,9 +96,18 @@
           <div class="actions">
             <label for="agent-mode">Research mode</label>
             <select id="agent-mode"><option value="offline">Deterministic brief</option><option value="llm">Configured model</option></select>
+            <label for="agent-language">Brief language</label>
+            <select id="agent-language"><option value="en">English</option><option value="zh">简体中文</option></select>
             <button type="button" id="start-research" class="primary">Run brief</button><button type="button" id="stop-research" disabled>Cancel</button>
             <button type="button" id="resume-research" hidden>Resume research stream</button>
           </div>
+          <label id="context-picker" class="question" for="agent-context" hidden>Research context <span class="muted small">(connected service only)</span>
+            <select id="agent-context">
+              <option value="none">No external context</option>
+              <option value="illustrative_news">Illustrative synthetic news</option>
+              <option value="official_news">Official news · operator enabled</option>
+            </select>
+          </label>
           <p class="muted small">Connected streams can retain a short-lived server checkpoint where supported. Resume retries the same run, never starts a new one.</p>
           <p id="agent-status" class="muted" role="status"></p>
           <ol class="event-list" id="agent-events" aria-label="Research stages"></ol>

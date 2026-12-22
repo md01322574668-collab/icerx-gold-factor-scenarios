@@ -4,91 +4,99 @@
 
 **An open research terminal for gold and macroeconomic scenarios.**
 
-Explore historical commodity windows, macro factor observations, conditional Monte Carlo
-scenarios, and structured evidence review in a local research workspace.
+Explore historical commodity windows, five macro research factors, seeded Monte Carlo
+scenarios and bilingual evidence review in a local workspace.
 
+[![Live demo](https://img.shields.io/badge/Live_demo-Explore_GoldMind-087E8B)](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)
 [![Verify](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml/badge.svg)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-gold)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/md01322574668-collab/icerx-gold-factor-scenarios)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-gold)](LICENSE)
 · [简体中文](docs/README.zh-CN.md)
 
-[**Live demo**](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [Usage](docs/usage.md) · [Data & methodology](DATA.md)
+[Live demo](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [Usage](docs/usage.md) · [Data & methodology](DATA.md) · [MCP](docs/mcp-distribution.md)
 
-![GoldMind interactive scenario terminal](docs/assets/goldmind-demo.gif)
+![GoldMind interactive scenario terminal](docs/assets/goldmind-demo.webp)
 
 ## Quick start
 
-Open the [browser demo](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) to explore a hypothetical scenario.
+Try the browser demo or run the version-pinned local API and CLI using [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
-**Local API and CLI** (Python 3.11+):
+```bash
+uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0' goldmind serve
+```
+
+[API documentation](http://127.0.0.1:8000/docs) · [Historical workbench](http://127.0.0.1:8000/workbench/).
+For the full connected terminal, clone the repository and run:
 
 ```bash
 git clone https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git
-cd icerx-gold-factor-scenarios && python -m pip install .
-goldmind serve
+cd icerx-gold-factor-scenarios
+docker compose up --build
 ```
 
-Open [API documentation](http://127.0.0.1:8000/docs) or the [historical workbench](http://127.0.0.1:8000/workbench/).
-For the connected research terminal, run `npm ci && npm run dev` from the `web/` directory in a second terminal (Node 22).
+Open [the local terminal](http://127.0.0.1:8080/). The [usage guide](docs/usage.md)
+also covers Python environments and local frontend development.
 
 ## Research workspace
 
 | Workflow | Features |
 |---|---|
-| Historical analysis | Matched gold, silver, platinum and Brent windows, coverage and return comparisons. |
-| Macro factors | FRED or operator CSV observations, extensible factor registry, trailing z-scores and source provenance. |
-| Scenario laboratory | Seeded Monte Carlo path quantiles and assumption contribution charts. |
-| Research committee | Four stages, five roles, opposing cases and optional model-assisted evidence selection. |
-| Edition archive | Content-addressed SQLite scenario editions, comparison and export. |
-| Integration | FastAPI, Typer CLI, FastMCP stdio and TypeScript web terminal. |
+| Historical comparison | Matched gold, silver, platinum and Brent windows, coverage and returns. |
+| Macro context | Real yields, broad USD, breakeven inflation, geopolitical-risk proxy and CFTC gold positioning, with provider provenance. |
+| Scenario laboratory | Seeded Monte Carlo path quantiles, contribution charts and adjustable assumptions. |
+| Research committee | Quantitative anchor, context, opposing cases and strategist; English and Chinese reports. |
+| Edition archive | Content-addressed SQLite scenario editions, comparison, export and resumable research streams. |
+| Integration | FastAPI, Typer CLI, local FastMCP stdio and TypeScript web terminal. |
 
 Historical observations and hypothetical scenarios use distinct workflows.
-Scenario distributions describe supplied assumptions and support research and education.
+The five factors describe context; simulated distributions depend on operator assumptions.
+Official numerical and announcement sources are opt-in.
 
 ## MCP quick setup
 
-Install the local MCP extra with `python -m pip install '.[mcp]'`.
-For Claude Desktop or Cursor, use the absolute path to the installed GoldMind executable:
+Add to Claude Desktop or Cursor (requires uv); the first run resolves dependencies.
 
 ```json
 {
   "mcpServers": {
     "goldmind": {
-      "command": "/absolute/path/to/venv/bin/goldmind",
-      "args": ["mcp-serve"]
+      "command": "uvx",
+      "args": [
+        "--from",
+        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0",
+        "goldmind-mcp"
+      ]
     }
   }
 }
 ```
 
-On Windows, point `command` to the environment's `Scripts/goldmind.exe`.
-See the [MCP guide](docs/usage.md#mcp-local-integration) for tools and archive settings.
+Alternatively download the UV-backed MCPB from the [release](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest).
+[Client setup, archive settings and distribution metadata](docs/mcp-distribution.md).
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   H[Historical sources] --> P[Provider registry]
-  P --> F[Factor registry]
+  P --> F[Five-factor context]
   H --> W[Historical workbench]
   A[Scenario assumptions] --> Q[Seeded simulation]
-  Q --> E[SQLite editions]
+  Q --> S[SQLite repositories]
   Q --> R[Research graph]
-  R --> I[Five research roles]
-  L[Optional model adapter] -. evidence selection .-> I
-  F --> API[FastAPI]
-  E --> API
+  F --> API[Modular FastAPI]
   R --> API
+  S --> API
   Q --> API
   API --> WEB[TypeScript terminal]
   Q --> CLI[Typer CLI]
-  E --> MCP[FastMCP]
+  S --> MCP[FastMCP]
   R --> MCP
 ```
 
 ## Documentation
 
-- [Usage](docs/usage.md) · [Historical workbench](docs/historical-workbench.md) · [Data and methodology](DATA.md)
-- [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
-- [Terminal screenshot](docs/assets/goldmind-terminal.webp)
+[Usage](docs/usage.md) · [Historical workbench](docs/historical-workbench.md) · [Data methodology](DATA.md)
+· [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md).
 
 **MIT License** · Charlotte Taylor · icerx

@@ -100,9 +100,24 @@ export function mountScenarioLab(store:Store){
     a.click();setTimeout(()=>URL.revokeObjectURL(url),0);
   }
   sliders();controls.forEach((_,i)=>updateControl(i));render();
-  void Promise.all([import('./PriceFanChart.js'),import('./FactorWaterfall.js')]).then(([fan,waterfall])=>{
-    drawFan=fan.priceFanChart();drawWaterfall=waterfall.factorWaterfall();render();
-  }).catch(()=>{put('chart-mode','Charts unavailable');status('Chart rendering could not start. Model export remains available.');});
+  // The public Pages build excludes the optional heavy ECharts engine at
+  // compile time. The connected terminal keeps the same ECharts interactions.
+  async function loadCharts(){
+    if(import.meta.env.VITE_STATIC_DEMO==='true'){
+      const native=await import('./NativeCharts.js');
+      drawFan=native.priceFanChart();drawWaterfall=native.factorWaterfall();
+    }else{
+      try{
+        const [fan,waterfall]=await Promise.all([import('./PriceFanChart.js'),import('./FactorWaterfall.js')]);
+        drawFan=fan.priceFanChart();drawWaterfall=waterfall.factorWaterfall();
+      }catch{
+        const native=await import('./NativeCharts.js');
+        drawFan=native.priceFanChart();drawWaterfall=native.factorWaterfall();
+      }
+    }
+    render();
+  }
+  void loadCharts().catch(()=>{put('chart-mode','Charts unavailable');status('Chart rendering could not start. Model export remains available.');});
 
   for(const b of document.querySelectorAll<HTMLButtonElement>('[data-preset]')){
     b.addEventListener('click',()=>preset(b.dataset.preset??'base'));

@@ -4,89 +4,96 @@
 
 **面向黄金与宏观经济情景的开源研究终端。**
 
-在本地工作台中探索历史商品区间、宏观因子观测、蒙特卡洛情景推演和结构化证据审议。
+在本地工作台中探索历史商品区间、五维宏观因子、固定种子的蒙特卡洛情景及双语证据审议。
 
+[![在线演示](https://img.shields.io/badge/Live_demo-Explore_GoldMind-087E8B)](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)
 [![Verify](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml/badge.svg)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml)
-[![MIT 许可证](https://img.shields.io/badge/license-MIT-gold)](../LICENSE)
+[![Release](https://img.shields.io/github/v/release/md01322574668-collab/icerx-gold-factor-scenarios)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-gold)](../LICENSE)
 · [English](../README.md)
 
-[**在线演示**](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [使用指南](usage.md) · [数据及方法](../DATA.md)
+[在线演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [使用指南](usage.md) · [数据及方法](../DATA.md) · [MCP](mcp-distribution.md)
 
-![GoldMind 情景研究终端交互演示](assets/goldmind-demo.gif)
+![GoldMind 情景研究终端交互演示](assets/goldmind-demo.webp)
 
 ## 快速开始
 
-打开[浏览器演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)，体验假设情景推演。
+直接体验在线演示，或安装 [uv](https://docs.astral.sh/uv/getting-started/installation/) 后运行固定版本的本地 API 和命令行：
 
-**本地 API 和命令行**（Python 3.11+）：
+```bash
+uvx --from 'gold-factor-scenarios @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0' goldmind serve
+```
+
+[API 文档](http://127.0.0.1:8000/docs) · [历史商品工作台](http://127.0.0.1:8000/workbench/)。
+完整的连接式终端：
 
 ```bash
 git clone https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git
-cd icerx-gold-factor-scenarios && python -m pip install .
-goldmind serve
+cd icerx-gold-factor-scenarios
+docker compose up --build
 ```
 
-访问 [API 文档](http://127.0.0.1:8000/docs)或[历史商品工作台](http://127.0.0.1:8000/workbench/)。
-连接研究终端时，在第二个终端进入 `web/` 目录执行 `npm ci && npm run dev`（Node 22）。
+打开[本地终端](http://127.0.0.1:8080/)。Python 环境和前端开发方式参见[使用指南](usage.md)。
 
 ## 研究工作台
 
 | 工作流 | 功能 |
 |---|---|
-| 历史研究 | 黄金、白银、铂金与布伦特原油的同期区间、覆盖率与收益比较。 |
-| 宏观因子 | FRED 或本地 CSV 观测、可扩展因子注册中心、滚动 Z 分数及来源追踪。 |
-| 情景沙盘 | 固定随机种子的蒙特卡洛路径分位数、假设贡献图。 |
-| 研究委员会 | 四阶段五角色、正反观点审议及可选模型辅助证据选择。 |
-| 版本归档 | SQLite 内容哈希存储、情景版本比较及导出。 |
-| 系统接入 | FastAPI、Typer CLI、FastMCP stdio 和 TypeScript 网页终端。 |
+| 历史研究 | 黄金、白银、铂金与布伦特原油的同期区间、覆盖率及收益比较。 |
+| 宏观环境 | 实际利率、广义美元、盈亏平衡通胀、地缘风险代理指标与 CFTC 黄金持仓，保留数据来源。 |
+| 情景沙盘 | 固定随机种子的蒙特卡洛路径分位数、贡献图及参数调节。 |
+| 研究委员会 | 量化锚定、上下文、多空审议和综合策略，支持中英文报告。 |
+| 版本归档 | SQLite 内容哈希存储、版本比较、导出及研究流续接。 |
+| 系统接入 | FastAPI、Typer CLI、本地 FastMCP stdio 与 TypeScript 网页终端。 |
 
-历史观测与假设情景采用独立工作流。模拟分布描述给定假设下的结果，面向研究与教学。
+历史观测与假设情景采用独立工作流。五维因子提供研究背景，模拟分布取决于操作者设定的假设。
+官方数据与新闻元数据按配置启用。
 
 ## MCP 快速接入
 
-执行 `python -m pip install '.[mcp]'` 安装本地 MCP 扩展。
-Claude Desktop 或 Cursor 配置如下，`command` 使用实际安装的 GoldMind 命令的绝对路径：
+将以下配置添加到 Claude Desktop 或 Cursor（需要 uv，首次运行会解析依赖）：
 
 ```json
 {
   "mcpServers": {
     "goldmind": {
-      "command": "/absolute/path/to/venv/bin/goldmind",
-      "args": ["mcp-serve"]
+      "command": "uvx",
+      "args": [
+        "--from",
+        "gold-factor-scenarios[mcp] @ git+https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git@v3.0.0",
+        "goldmind-mcp"
+      ]
     }
   }
 }
 ```
 
-Windows 将 `command` 指向对应环境的 `Scripts/goldmind.exe`。
-工具清单与归档设置参见 [MCP 指南](usage.md#mcp-local-integration)。
+也可从[正式版本](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest)下载 UV 运行时 MCPB。
+[客户端配置、归档及分发说明](mcp-distribution.md)。
 
 ## 架构
 
 ```mermaid
 flowchart LR
   H[历史数据源] --> P[数据源注册中心]
-  P --> F[因子注册中心]
+  P --> F[五维宏观环境]
   H --> W[历史研究工作台]
   A[情景假设] --> Q[固定种子模拟]
-  Q --> E[SQLite 版本归档]
-  Q --> R[研究图编排]
-  R --> I[五个研究角色]
-  L[可选模型适配器] -. 证据选择 .-> I
-  F --> API[FastAPI]
-  E --> API
+  Q --> S[SQLite 存储库]
+  Q --> R[研究编排]
+  F --> API[模块化 FastAPI]
   R --> API
+  S --> API
   Q --> API
   API --> WEB[TypeScript 终端]
   Q --> CLI[Typer CLI]
-  E --> MCP[FastMCP]
+  S --> MCP[FastMCP]
   R --> MCP
 ```
 
 ## 文档导航
 
-- [使用指南](usage.md) · [历史商品研究工作台](historical-workbench.zh-CN.md) · [数据及方法](../DATA.md)
-- [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)
-- [终端截图](assets/goldmind-terminal.webp)
+[使用指南](usage.md) · [历史商品研究工作台](historical-workbench.zh-CN.md) · [数据及方法](../DATA.md)
+· [兼容与迁移](compatibility.md) · [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)。
 
 **MIT License** · Charlotte Taylor · icerx

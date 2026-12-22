@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import sqlite3
 from collections.abc import AsyncIterator, Callable
-from contextlib import closing
 from dataclasses import dataclass, field
 from hashlib import sha256
 from pathlib import Path
 from secrets import token_urlsafe
 from time import time
+
+from ..infrastructure.storage import BaseCheckpointRepository, CheckpointRecord, SQLiteRepository
 
 MAX_EVENTS = 16
 MAX_FRAME_BYTES = 16_384
@@ -62,31 +61,27 @@ class Checkpoint:
 class CheckpointStore:
     """Single-worker journal; SQLite is explicitly opt-in, with short retention."""
 
-    def __init__(self, capacity: int = 16, ttl: float = 300, path: Path | None = None):
+    def __init__(
+        self,
+        capacity: int = 16,
+        ttl: float = 300,
+        path: Path | None = None,
+        *,
+        repository: BaseCheckpointRepository | None = None,
+    ):
         self.capacity = capacity
         self.ttl = ttl
         self.entries: dict[str, Checkpoint] = {}
         self.path = path
-        if path is not None:
-            with closing(self._db()) as db, db:
-                db.execute("""CREATE TABLE IF NOT EXISTS research_checkpoint (
-                    digest TEXT PRIMARY KEY, expires REAL NOT NULL,
-                    done INTEGER NOT NULL, frames TEXT NOT NULL
-                )""")
-                db.execute("DELETE FROM research_checkpoint WHERE expires <= ?", (time(),))
-
-    def _db(self) -> sqlite3.Connection:
-        assert self.path is not None
-        db = sqlite3.connect(self.path, timeout=0.25)
-        db.execute("PRAGMA secure_delete=ON")
-        return db
+        self.repository = (
+            repository if repository is not None else (SQLiteRepository(path) if path is not None else None)
+        )
+        if self.repository is not None:
+            self.repository.initialize_checkpoints(time())
 
     def _write(self, digest: str, entry: Checkpoint) -> None:
-        with closing(self._db()) as db, db:
-            db.execute(
-                "UPDATE research_checkpoint SET done = ?, frames = ? WHERE digest = ?",
-                (entry.done, json.dumps(entry.frames), digest),
-            )
+        assert self.repository is not None
+        self.repository.update_checkpoint(digest, CheckpointRecord(entry.expires, entry.done, entry.frames))
 
     def _prune(self) -> None:
         now = time()
@@ -101,16 +96,8 @@ class CheckpointStore:
         key = token_urlsafe(24)
         digest = sha256(key.encode()).hexdigest()
         entry = Checkpoint(time() + self.ttl)
-        if self.path is not None:
-            with closing(self._db()) as db, db:
-                db.execute("DELETE FROM research_checkpoint WHERE expires <= ?", (time(),))
-                cursor = db.execute(
-                    "INSERT INTO research_checkpoint SELECT ?, ?, 0, '[]' "
-                    "WHERE (SELECT count(*) FROM research_checkpoint) < ?",
-                    (digest, entry.expires, self.capacity),
-                )
-                if cursor.rowcount != 1:
-                    raise OverflowError("checkpoint capacity reached")
+        if self.repository is not None:
+            self.repository.insert_checkpoint(digest, entry.expires, time(), self.capacity)
             entry.persist = lambda value: self._write(digest, value)
         self.entries[digest] = entry
         return key, entry
@@ -119,17 +106,12 @@ class CheckpointStore:
         self._prune()
         digest = sha256(key.encode()).hexdigest()
         local = self.entries.get(digest)
-        if local is not None or self.path is None:
+        if local is not None or self.repository is None:
             return local
-        with closing(self._db()) as db, db:
-            db.execute("DELETE FROM research_checkpoint WHERE expires <= ?", (time(),))
-            row = db.execute(
-                "SELECT expires, done, frames FROM research_checkpoint WHERE digest = ?", (digest,)
-            ).fetchone()
-        if row is None:
+        record = self.repository.read_checkpoint(digest, time())
+        if record is None:
             return None
-        expires, done, encoded = row
-        frames = json.loads(encoded)
-        if not done:
+        frames = list(record.frames)
+        if not record.done:
             frames.append(INTERRUPTED)
-        return Checkpoint(expires, frames=frames, done=True)
+        return Checkpoint(record.expires, frames=frames, done=True)

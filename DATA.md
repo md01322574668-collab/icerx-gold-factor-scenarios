@@ -79,3 +79,35 @@ the feed's acquisition time and fingerprint; the source is separate from the
 numerical scenario and does not create a sentiment score. The project distributes
 no feed archive or third-party market series. Refer to the original publisher
 for full announcement text.
+
+
+## Extended five-factor profile
+
+The configured `five` profile supplements the original three FRED factors with:
+
+| Series | Source and transformation | Limits |
+|---|---|---|
+| AI_GPR | Matteo Iacoviello and Jonathan Tong (2026), *The AI-GPR Index: Measuring Geopolitical Risk using Artificial Intelligence*, working paper. [Source and downloads](https://www.matteoiacoviello.com/ai_gpr), [CC BY](https://creativecommons.org/licenses/by/4.0/). Read the daily GPR_AI column for the requested dates. | News-derived descriptive intensity, not a price prediction or event probability; revisions may occur. |
+| CFTC_GOLD_MM_NET_PCT_OI | U.S. Commodity Futures Trading Commission, [Disaggregated Futures Only](https://publicreporting.cftc.gov/Commitments-of-Traders/Disaggregated-Futures-Only/72hh-3qpy), COMEX gold contract 088691. Compute 100 × (managed-money long − short) / total futures open interest. [CFTC web policy](https://www.cftc.gov/WebPolicy/index.htm). | Weekly position/report date, not publication date, ETF flows or central-bank purchases; no fixed directional score. |
+
+The two fixed public endpoints are explicitly enabled, source bytes and timestamps
+are identified, and the original three factors remain compatible. No external
+dataset is distributed with the code. `source=public_macro` without a FRED key
+does not imply five-source coverage. The profile uses descriptive rolling statistics,
+not calibrated weights, causal elasticities or risk probabilities.
+
+## Operator market history and official news
+
+Operator-provided CSV files can contain `GOLD_SPOT_USD` and
+`GOLD_FUTURES_USD` as dated USD-per-troy-ounce values. The operator must possess
+source rights and define contract, timestamp/roll convention and price type. These
+observations are separately identified as user-provided, not verified live quotes.
+
+Optional bounded 72-hour official news metadata includes the Federal Reserve's
+monetary policy feed and UK Foreign, Commonwealth & Development Office official
+[announcements feed](https://www.gov.uk/search/news-and-communications?organisations%5B%5D=foreign-commonwealth-development-office).
+It retains titles, publisher and official URL, and distinguishes publication
+time from update time where only an update is supplied. UK government information
+is subject to [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+and its exclusions. No article text is bundled, there is no inferred sentiment
+score or trading signal; illustrative news is explicitly separate from observed data.

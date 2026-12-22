@@ -44,7 +44,7 @@ async function workspace(t,backend) {
   t.after(()=>{server.closeAllConnections();server.close();});
   const browser=await chromium.launch({executablePath,headless:true,args:['--no-sandbox']});
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const page=await browser.newPage({viewport:{width:320,height:844}});
   const errors=[];page.on('pageerror',err=>errors.push(err.message));
   const origin='http://127.0.0.1:'+server.address().port;
   await page.goto(origin+'/goldmind/');
@@ -67,7 +67,16 @@ test('mobile offline workspace adjusts assumptions, freezes, compares and emits 
     assert.ok(await page.locator('#fan-table tbody tr').count()>1);
     await page.getByText('Accessible percentile data',{exact:true}).click();
     await page.getByRole('button',{name:'Last 6 months'}).click();
+    if(process.env.GOLDMIND_TEST_STATIC==='1'){
+      // Native SVG static renderer retains real chart zoom and complete table.
+      assert.match(await page.locator('#fan svg').textContent(),/M12/);
+      assert.doesNotMatch(await page.locator('#fan svg').textContent(),/M0(?:[^0-9]|$)/);
+    }
     await page.getByRole('button',{name:'Reset chart zoom'}).click();
+    if(process.env.GOLDMIND_TEST_STATIC==='1')assert.match(await page.locator('#fan svg').textContent(),/M0/);
+    await page.getByText('Accessible factor contribution data',{exact:true}).click();
+    assert.match(await page.locator('#contributions-table').textContent(),/Effective drift/);
+    await page.getByText('Accessible factor contribution data',{exact:true}).click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     const median=await page.locator('#median').textContent();
     await page.getByRole('button',{name:'Freeze version'}).click();
@@ -80,6 +89,12 @@ test('mobile offline workspace adjusts assumptions, freezes, compares and emits 
     await page.getByRole('button',{name:'Research stream'}).click();
     await page.getByRole('button',{name:'Run brief'}).click();
     assert.match(await page.locator('#agent-answer').textContent(),/not a market quote/);
+    assert.equal(await page.locator('#agent-context').isVisible(),false);
+    await page.locator('#agent-language').selectOption('zh');
+    await page.getByRole('button',{name:'Run brief'}).click();
+    assert.match(await page.locator('#agent-answer').textContent(),/不是市场报价/);
+    assert.equal(await page.locator('#agent-answer').getAttribute('lang'),'zh-CN');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     assert.equal(requests.filter(url=>url.includes('/api/')).length,0);
     assert.deepEqual(errors,[]);
   });
@@ -101,6 +116,9 @@ test('connected browser calls actual server: simulate, freeze two versions, comp
     await page.route('**/api/v2/agent/research/stream',async route=>{
       if(route.request().method()==='POST'){
         posts++;
+        const body=route.request().postDataJSON();
+        assert.equal(body.language,'zh');
+        assert.equal(body.context,'illustrative_news');
         const full=await route.fetch();
         assert.equal(full.status(),200);
         const token=full.headers()['x-goldmind-checkpoint'];
@@ -118,10 +136,14 @@ test('connected browser calls actual server: simulate, freeze two versions, comp
       await route.continue();
     });
     await page.getByRole('button',{name:'Research stream'}).click();
+    await page.locator('#agent-language').selectOption('zh');
+    await page.locator('#agent-context').selectOption('illustrative_news');
     await page.getByRole('button',{name:'Run brief'}).click();
     await page.getByRole('button',{name:'Resume research stream'}).click();
     await page.waitForFunction(()=>document.querySelector('#agent-status').textContent.includes('brief ready'));
     assert.ok((await page.locator('#agent-answer').textContent()).length>40);
+    assert.match(await page.locator('#agent-answer').textContent(),/[\u4e00-\u9fff]/);
+    assert.equal(await page.locator('#agent-answer').getAttribute('lang'),'zh-CN');
     assert.ok(await page.locator('#agent-events li').count()>0);
     assert.equal(posts,1);assert.equal(gets,1);
     assert.equal(await page.getByRole('button',{name:'Resume research stream'}).isVisible(),false);

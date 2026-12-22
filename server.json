@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.md01322574668-collab/goldmind",
+  "title": "GoldMind",
+  "description": "Local hypothetical gold scenarios, evidence briefs and edition comparison.",
+  "repository": {
+    "url": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios",
+    "source": "github"
+  },
+  "version": "3.0.0",
+  "websiteUrl": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/download/v3.0.0/goldmind-3.0.0.mcpb",
+      "fileSha256": "b69cc947c050d53f51c75eeec584b149813654e33db3fbe8672929c899f3713b",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -7,7 +7,7 @@
 ```bash
 goldmind simulate --base-price 100 --months 12 --drift-pct 2 --volatility-pct 15 --seed 7 --json > run.json
 goldmind freeze run.json --json
-goldmind research "Explore uncertainty and opposing assumptions" --debate-rounds 2 --format markdown --freeze
+goldmind research "Explore uncertainty and opposing assumptions" --debate-rounds 2 --language zh --format markdown --freeze
 goldmind compare <edition-id-a> <edition-id-b> --json
 ```
 
@@ -23,13 +23,17 @@ The FastAPI service exposes:
 
 | API | Use |
 |---|---|
+| `GET /ready` | Process and configuration readiness (no provider-network probe) |
 | `GET /api/v2/capabilities` | Feature and configured-provider availability, not price |
 | `POST /api/v2/scenarios/simulate` | Validated hypothetical paths |
-| `GET /api/v2/factors/dashboard` | Explicitly configured CSV/FRED observations |
+| `GET /api/v2/factors/dashboard`, `/factors/latest` | Configured observations; `profile=core\|five` |
+| `GET /api/v2/factors/history` | One allowed observed series, bounded date range and provenance |
+| `GET /api/v2/context/market-history` | Configured operator-owned dated spot or futures prices |
 | `GET /api/v2/context/policy-releases?limit=10` | Opt-in, recent official Fed press release metadata |
 | `GET/POST /api/v2/editions` | Local content-addressed archive |
 | `GET /api/v2/editions/compare?a=...&b=...` | Comparison with basis checks |
-| `POST /api/v2/agent/research/stream` | SSE stage / snapshot / result / error events; optional checkpoint |
+| `POST /api/v2/research/run` | Synchronously return a complete structured research report |
+| `POST /api/v2/agent/research/stream`, `/research/stream` | SSE stage / snapshot / result / error events; optional checkpoint |
 | `GET /api/v2/agent/research/stream` | Resume retained stream using checkpoint header and event ID |
 
 Install `.[agent]` to use the actual LangGraph dependency and optional LiteLLM
@@ -38,7 +42,8 @@ If LangGraph is absent it transparently uses the same bounded built-in state
 machine, not a fake model. Optional provider mode only lets a configured LLM
 select evidence IDs and emphasis; user prose and numeric observations are not
 sent to it. It requires an explicit operator model/key and can incur provider
-charges. Missing or invalid responses fail without a silent substitute. The deterministic mode is suitable for offline environments.
+charges. Missing or invalid responses fail without a silent substitute. The deterministic mode is suitable for offline environments. Choose `--language en` or `--language zh` or send the same setting in the research request.
+Default `context=none` is offline. Opt into `context=official_news` only with `ICERX_GOLD_ENABLE_OFFICIAL_NEWS=1`; the 72-hour bounded official release/title feed preserves publication/update time and source. Select `context=illustrative_news` for explicitly illustrative offline context. Missing observed data is labeled unavailable, rather than replaced with a fabricated news item.
 
 ### Stream recovery
 
@@ -74,7 +79,20 @@ Setting `ICERX_GOLD_ENABLE_FED_POLICY=1` enables recent titles, publication time
 links from the [Federal Reserve Board monetary-policy RSS feed](https://www.federalreserve.gov/feeds/press_monetary.xml).
 The separate route is off by default, makes no LLM calls, does not include full article content,
 and associates no sentiment, market move, geopolitical score or position with announcements.
-No live market/positioning feeds are bundled; use operator-supplied CSV or the separate historical Pink Sheet workbench.
+Choose the five-factor profile with `profile=five`. For `source=public_macro`, configure
+`ICERX_GOLD_ENABLE_PUBLIC_MACRO=1` and optionally `ICERX_GOLD_PUBLIC_CACHE` for
+the AI-GPR geopolitical proxy and CFTC COMEX managed-money positions. The other
+three macro observations use the configured FRED key; if not configured, incomplete
+coverage remains explicit. Alternatively, configure an operator CSV containing all
+five series identifiers, as described in [DATA.md](../DATA.md). The CFTC series is
+weekly positioning, not gold price; the GPR index is daily, not a market-risk probability.
+
+To access licensed dated gold price observations, configure `ICERX_GOLD_MARKET_CSV`
+with the same `series_id,date,value` columns and `GOLD_SPOT_USD` or
+`GOLD_FUTURES_USD`. Request `/api/v2/context/market-history` with
+`series_id`, `start`, and `end`. The provider does not authenticate the input
+source or make a live exchange-price feed. The World Bank workbench is separate.
+
 
 
 ### MCP local integration
@@ -98,6 +116,8 @@ in the environment where you installed the package:
 }
 ```
 
+For release-pinned uvx and MCPB installs, see [distribution](mcp-distribution.md).
+
 The SDK exposes `simulate_scenario`, `list_editions`, `compare_editions` and
 `research`. The MCP process is read-only for stored editions, accepts no
 arbitrary file path from tools, and never calls a model, browser, or trading service.
@@ -115,7 +135,7 @@ docker compose up --build
 The Dockerfiles define local images.
 For public deployments add auth, request limits and TLS and do not expose model keys
 or unrestricted local archives. See [Verification and deployment](../deploy/ci/README.md) for the hosted gates,
-optional independent container/Pages workflows, and offline report example.
+separate required container/Pages workflows, and the weekday illustrative research artifact.
 
 ### Extending the research data layer
 
@@ -124,7 +144,7 @@ types live under `icerx_gold.domain`. Implement a provider with an explicit
 source and observation contract, then register an instantiated provider in
 `ProviderRegistry`. A new factor supplies its definition and descriptive score;
 register it in `FactorRegistry`. The built-in three FRED series are separate
-plugins. The historical comparison workbench remains installed through compatibility imports.
+plugins. The historical comparison workbench remains accessible; see [compatibility and migration](compatibility.md).
 
 Use `uv sync --frozen --all-extras` for a reproducible development environment.
 Run `uv run pytest -q` for the offline tests and

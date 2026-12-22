@@ -1,5 +1,7 @@
-"""Run the reproducible product gate from the existing Verify matrix."""
+"""Run the reproducible product gates in the dedicated Verify jobs."""
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -7,9 +9,11 @@ import socket
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 import pytest
 
@@ -50,7 +54,7 @@ def test_new_source_quality_and_reproducible_web_build():
     environment = dict(os.environ, VITE_STATIC_DEMO="true")
     run(["npm", "run", "build"], web, env=environment)
     assert files(web / "dist") == files(ROOT / "docs/demo"), "Run scripts/build-demo.sh before committing."
-    run(["npm", "run", "build"], web)
+    run(["npm", "run", "build"], web, env=dict(os.environ, VITE_STATIC_DEMO="false"))
 
 
 @pytest.mark.skipif(
@@ -70,6 +74,27 @@ def test_browser_product_gate():
             browser_env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"] = installed
         else:
             run(["npx", "playwright-core", "install", "chromium"], web, timeout=120)
+    # The public Pages artifact and the connected build are different entry
+    # points. Exercise each explicitly rather than testing the same dist twice.
+    browser_env.pop("GOLDMIND_TEST_BACKEND", None)
+    browser_env.pop("GOLDMIND_TEST_STATIC", None)
+    run(["npm", "run", "build"], web, env=dict(browser_env, VITE_STATIC_DEMO="true"))
+    static_output = run(
+        [
+            "node",
+            "--test",
+            "--test-reporter=tap",
+            "--test-name-pattern=mobile offline",
+            "test/workspace.e2e.mjs",
+        ],
+        web,
+        env=dict(browser_env, GOLDMIND_TEST_STATIC="1"),
+        timeout=120,
+    )
+    static_case = re.search(r"^ok \d+ - mobile offline workspace[^\n]*$", static_output, re.MULTILINE)
+    assert static_case and "# SKIP" not in static_case.group(), static_output
+    assert re.search(r"^# pass [1-9]\d*$", static_output, re.MULTILINE), static_output
+    run(["npm", "run", "build"], web, env=dict(browser_env, VITE_STATIC_DEMO="false"))
     with TemporaryDirectory(prefix="goldmind-ci-") as scratch:
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
@@ -128,3 +153,31 @@ def test_container_smoke():
                 pytest.fail(f"Compose endpoint not healthy: {path}")
     finally:
         run(command + ["down", "--volumes", "--remove-orphans"], timeout=45)
+
+
+def test_mcpb_bundle_and_descriptor(tmp_path):
+    first, second = tmp_path / "first", tmp_path / "second"
+    for target in (first, second):
+        run([sys.executable, "scripts/build-mcpb.py", str(target)])
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    archive = first / f"goldmind-{project['version']}.mcpb"
+    assert archive.read_bytes() == (second / archive.name).read_bytes()
+    first_descriptor = (first / "server.json").read_bytes()
+    assert first_descriptor == (second / "server.json").read_bytes()
+    descriptor = json.loads(first_descriptor)
+    package = descriptor["packages"][0]
+    assert descriptor["version"] == project["version"]
+    assert package["registryType"] == "mcpb" and package["transport"]["type"] == "stdio"
+    assert package["identifier"].endswith(f"/releases/download/v{project['version']}/{archive.name}")
+    assert package["fileSha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    with ZipFile(archive) as bundle:
+        names = bundle.namelist()
+        assert len(names) == len(set(names)) and bundle.testzip() is None
+        assert {"manifest.json", "pyproject.toml", "uv.lock", "README.md", "LICENSE"}.issubset(names)
+        assert all(not name.startswith("/") and ".." not in name.split("/") for name in names)
+        assert all(not (name.endswith(".env") or name.endswith(".sqlite3")) for name in names)
+        manifest = json.loads(bundle.read("manifest.json"))
+        assert manifest["version"] == project["version"]
+        assert manifest["server"]["type"] == "uv"
+        assert manifest["server"]["entry_point"] in names
+        assert manifest["server"]["mcp_config"]["args"][-1] == "goldmind-mcp"

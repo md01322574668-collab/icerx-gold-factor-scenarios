@@ -2,7 +2,9 @@
 
 from ..domain.interfaces import BaseFactor
 from .dollar_index import BROAD_DOLLAR
+from .geopolitics import GEOPOLITICS
 from .inflation import BREAKEVEN_INFLATION
+from .positioning import POSITIONING
 from .real_rate import REAL_RATE
 
 
@@ -29,7 +31,10 @@ class FactorRegistry:
         return tuple(self._factors[name] for name in names) if names else tuple(self._factors.values())
 
 
+# The legacy public/default dashboard retains its three original dimensions, IDs,
+# directional semantics and source choices. The extended profile is opt-in.
 DEFAULT_FACTORS: tuple[BaseFactor, ...] = (REAL_RATE, BROAD_DOLLAR, BREAKEVEN_INFLATION)
+FIVE_FACTORS: tuple[BaseFactor, ...] = (*DEFAULT_FACTORS, GEOPOLITICS, POSITIONING)
 
 
 def register_factor(registry: FactorRegistry, factor: BaseFactor) -> BaseFactor:

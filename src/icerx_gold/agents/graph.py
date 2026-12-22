@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 from ..domain.models import ScenarioResult
 from ..domain.research import ResearchReport
 from ..scenarios.engine import simulate
+from .context import load_context
 from .llm import AdapterError, ModelAdapter
 from .models import (
     EventKind,
@@ -83,23 +84,37 @@ async def research_events(
             "error",
             mode=mode,
             code="llm_unconfigured",
-            message="LLM mode is not configured. Deterministic mode needs no key.",
+            message=(
+                "未配置 LLM 模式；确定性模式无需密钥。"
+                if options.language == "zh"
+                else "LLM mode is not configured. Deterministic mode needs no key."
+            ),
         )
         return
 
-    evidence = _evidence(s)
-    state: State = {"findings": [], "emphasis": "balance", "selected": []}
-    updates, engine, tracing = _stream(_nodes(s, options, adapter), state.copy())
+    context_details, context_evidence = await load_context(options, s)
+    evidence = _evidence(s, options.language, context_details, context_evidence)
+    state: State = {"language": options.language, "findings": [], "emphasis": "balance", "selected": []}
+    updates, engine, tracing = _stream(_nodes(s, options, adapter, evidence), state.copy())
     try:
         with tracing:
             for stage in STAGES:
-                yield _event("stage", mode=mode, stage=stage, status="started", engine=engine)
+                yield _event(
+                    "stage",
+                    mode=mode,
+                    stage=stage,
+                    status="started",
+                    engine=engine,
+                    language=options.language,
+                )
                 update = await anext(updates)
                 old_count = len(state["findings"])
                 state.update(update[stage])
                 yield _event(
                     "snapshot",
                     mode=mode,
+                    language=options.language,
+                    context=options.context,
                     stage=stage,
                     status="completed",
                     findings=[f.model_dump(mode="json") for f in state["findings"][old_count:]],
@@ -111,7 +126,11 @@ async def research_events(
             "error",
             mode=mode,
             code="llm_invalid_result",
-            message="Configured model failed validation or was unavailable. No LLM result was produced.",
+            message=(
+                "配置的模型验证失败或不可用，未生成模型结果。"
+                if options.language == "zh"
+                else "Configured model failed validation or was unavailable. No LLM result was produced."
+            ),
         )
         return
     finally:
@@ -122,6 +141,14 @@ async def research_events(
         "replay": "Scripted offline research replay; not recorded model output.",
         "llm": "Configured model selected emphasis and citations only. Facts and prose use application-owned evidence.",
     }
+    disclaimer = DISCLAIMER
+    if options.language == "zh":
+        labels = {
+            "deterministic": "确定性证据审阅；未调用模型。",
+            "replay": "离线脚本演示；非真实模型输出。",
+            "llm": "配置的模型仅选择分析重点和引用，事实与文本由应用内证据生成。",
+        }
+        disclaimer = "仅用于教育与假设情景解释；并非市场预测、现实结果概率或投资建议。"
     order = state["selected"] + [e.id for e in evidence if e.id not in state["selected"]]
     ordered = sorted(evidence, key=lambda e: order.index(e.id))
     answer = "\n\n".join(
@@ -129,12 +156,14 @@ async def research_events(
             labels[mode],
             state["findings"][-1].text + " [E1] [E2] [E4]",
             *[f"{item.details} [{item.id}]" for item in ordered],
-            DISCLAIMER,
+            disclaimer,
         ]
     )
     report = ResearchReport(
         mode=mode,
         engine=engine,
+        language=options.language,
+        context=options.context,
         answer=answer,
         emphasis=state["emphasis"],
         model_used=mode == "llm",
@@ -143,6 +172,6 @@ async def research_events(
         debate_rounds=options.debate_rounds,
         findings=state["findings"],
         run_sha256=s.run_sha256,
-        disclaimer=DISCLAIMER,
+        disclaimer=disclaimer,
     )
     yield ResearchEvent(event="result", data=report.model_dump(mode="json"))

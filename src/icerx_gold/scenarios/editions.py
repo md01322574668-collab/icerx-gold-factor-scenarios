@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
-from contextlib import closing
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 
 from ..domain.exceptions import EditionNotFoundError
 from ..domain.models import EditionDiff, EditionMeta, InputChange, ScenarioResult, StoredEdition
-from ..infrastructure.storage import open_edition_db
+from ..infrastructure.storage import BaseSnapshotRepository, SnapshotRecord, SQLiteRepository
 from .engine import canonical_bytes, simulate
 
 _ID = re.compile(r"ed-[0-9a-f]{64}")
@@ -20,11 +19,9 @@ _MAX_RESULT = 128 * 1024
 class EditionStore:
     """A local path supplied by the operator or service, never a request parameter."""
 
-    def __init__(self, path: str | Path):
+    def __init__(self, path: str | Path, *, repository: BaseSnapshotRepository | None = None):
         self.path = Path(path)
-
-    def _db(self):
-        return open_edition_db(self.path)
+        self.repository = repository if repository is not None else SQLiteRepository(self.path)
 
     @staticmethod
     def _metadata(row) -> EditionMeta:
@@ -44,13 +41,9 @@ class EditionStore:
         digest = sha256(payload).hexdigest()
         identifier = "ed-" + digest
         created = datetime.now(UTC).isoformat()
-        with closing(self._db()) as db, db:
-            db.execute(
-                """INSERT OR IGNORE INTO scenario_editions
-                (edition_id,content_sha256,created_at,mode,run_sha256,payload)
-                VALUES (?,?,?,?,?,?)""",
-                (identifier, digest, created, actual.mode, actual.run_sha256, payload),
-            )
+        self.repository.insert_snapshot(
+            SnapshotRecord(identifier, digest, created, actual.mode, actual.run_sha256, payload)
+        )
         recorded = self.get(identifier)
         if recorded is None:
             raise ValueError("Stored edition could not be read.")
@@ -59,28 +52,12 @@ class EditionStore:
     def list(self, limit: int = 20) -> list[EditionMeta]:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Edition list limit must be 1–100.")
-        if not self.path.exists():
-            return []
-        with closing(self._db()) as db:
-            rows = db.execute(
-                """SELECT edition_id,content_sha256,created_at,mode,run_sha256
-                FROM scenario_editions ORDER BY created_at DESC,edition_id DESC LIMIT ?""",
-                (limit,),
-            ).fetchall()
-        return [self._metadata(row) for row in rows]
+        return [self._metadata(row) for row in self.repository.list_snapshots(limit)]
 
     def get(self, edition_id: str) -> StoredEdition | None:
         if not isinstance(edition_id, str) or not _ID.fullmatch(edition_id):
             raise ValueError("Malformed edition ID.")
-        if not self.path.exists():
-            return None
-        with closing(self._db()) as db:
-            row = db.execute(
-                """SELECT edition_id,content_sha256,created_at,mode,run_sha256,
-                CASE WHEN length(payload)<=? THEN payload END AS payload
-                FROM scenario_editions WHERE edition_id=?""",
-                (_MAX_RESULT, edition_id),
-            ).fetchone()
+        row = self.repository.read_snapshot(edition_id, _MAX_RESULT)
         if row is None:
             return None
         payload = row["payload"]

@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
 from icerx_gold.cli._local import edition_path, open_edition_store
+from icerx_gold.domain.research import Language
 from icerx_gold.scenarios import ScenarioRequest, simulate
 
 EditionID = Annotated[str, Field(pattern=r"^ed-[0-9a-f]{64}$")]
@@ -64,11 +65,12 @@ def make_server(store_path: str | Path | None = None) -> FastMCP:
         scenario: ScenarioRequest | None = None,
         debate_rounds: Rounds = 1,
         question: Question = "",
+        language: Language = "en",
     ) -> dict[str, Any]:
         """Return deterministic bull/bear review and approved evidence; no provider call."""
         from icerx_gold.cli._research import offline_research
 
-        return await offline_research(scenario, debate_rounds, question)
+        return await offline_research(scenario, debate_rounds, question, language=language)
 
     return result
 
