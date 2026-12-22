@@ -10,7 +10,7 @@ scenarios and bilingual evidence review in a local workspace.
 [![Live demo](https://img.shields.io/badge/Live_demo-Explore_GoldMind-087E8B)](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)
 [![Verify](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml/badge.svg)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/md01322574668-collab/icerx-gold-factor-scenarios)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest)
-[![MIT](https://img.shields.io/badge/license-MIT-gold)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 · [简体中文](docs/README.zh-CN.md)
 
 [Live demo](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [Usage](docs/usage.md) · [Data & methodology](DATA.md) · [MCP](docs/mcp-distribution.md)
@@ -102,4 +102,20 @@ flowchart LR
 [Usage](docs/usage.md) · [Historical workbench](docs/historical-workbench.md) · [Data methodology](DATA.md)
 · [Scorecard methodology](docs/scorecard.md) · [Security](SECURITY.md) · [Compatibility](docs/compatibility.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md).
 
-**MIT License** · Charlotte Taylor · icerx
+**MITNC-1.0** · Charlotte Taylor · icerx
+
+## License
+
+Project-owned source and documentation distributed from this branch are
+licensed under [MIT + No Claude (MITNC-1.0)](LICENSE)
+(`LicenseRef-MITNC-1.0`), effective 2026-12-22. The
+[official upstream text](https://github.com/the-shop/mitnc/blob/c60939f0d38bcd3368c16680de33d2cf96adb87a/LICENSE) is used unchanged except
+for the existing copyright holder. This is a **source-available** license,
+not an OSI-approved open-source license.
+
+Previously distributed MIT-licensed versions retain their original terms and
+rights; this change does not revoke those grants or alter old tags or release
+artifacts. Third-party code, dependency notices, external data and their
+applicable licenses or terms remain unchanged. See [DATA.md](DATA.md).
+Independent users' choice of tools is governed by Section 2(c) of the
+license; this is not a blanket prohibition on independent tool use.

@@ -24,7 +24,7 @@
 
 - Data catalogue: [World Bank, Commodity Prices – History and Projections](https://datacatalog.worldbank.org/search/dataset/0038238/commodity-prices-history-and-projections).
   The catalogue lists CC BY 4.0. The [World Bank dataset terms](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)
-  qualify third-party rights; this project does not apply the MIT software
+  qualify third-party rights; this project does not apply the MITNC-1.0 software
   license to upstream data or provide data redistribution clearance.
 - Actual source: the monthly historical XLSX linked by the
   [World Bank commodity markets portal](https://www.worldbank.org/en/research/commodity-markets),

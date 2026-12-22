@@ -53,7 +53,7 @@ The tag job publishes versioned multi-architecture OCI images to
 platforms appear in the remote manifest. It does not push a mutable
 `latest` image tag. GitHub may create a package with private visibility;
 an authorized repository/package owner must verify storage and billing
-terms and set Open Source package visibility as appropriate. Only claim
+terms and set public package visibility as appropriate. Only claim
 anonymous access after an actual anonymous pull.
 
 The GitHub release is created on the already existing verified version
@@ -107,3 +107,8 @@ and [publishing Docker images](https://docs.github.com/en/actions/tutorials/publ
 - The registry descriptor accompanies the GitHub release. It does not
   submit to or claim listing in an MCP directory, and the workflow does
   not publish posts to external communities.
+
+The existing tagged v3.1.0 MCPB, container images and registry descriptor
+refer to earlier MIT-licensed release artifacts. Do not regenerate or
+overwrite that version; generate the new descriptor from a new, reviewed
+release version with the current MITNC-1.0 license.

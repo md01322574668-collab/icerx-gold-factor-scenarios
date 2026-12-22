@@ -6,7 +6,7 @@
   "description": "Local hypothetical gold scenarios, evidence briefs and edition comparison.",
   "author": {"name": "Charlotte Taylor", "url": "https://github.com/md01322574668-collab"},
   "repository": {"type": "git", "url": "https://github.com/md01322574668-collab/icerx-gold-factor-scenarios.git"},
-  "license": "MIT",
+  "license": "LicenseRef-MITNC-1.0",
   "server": {
     "type": "uv",
     "entry_point": "src/icerx_gold/mcp/server.py",

@@ -58,3 +58,10 @@ or data whose redistribution rights have been verified.
 
 For security vulnerabilities, follow [the security policy](SECURITY.md)
 instead of posting sensitive details in a public issue.
+
+## Contribution licensing
+By submitting new contributions for inclusion, you license only material
+you have the right to license under the project's [MITNC-1.0](LICENSE)
+terms. Disclose third-party material and keep its required notices; do not
+relicense upstream code or data without rights holder authorization.
+This applies to new submissions, not previous contributions retroactively.

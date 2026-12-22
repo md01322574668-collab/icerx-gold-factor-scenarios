@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Adopt MITNC-1.0 for project-owned work; preserve earlier MIT grants and third-party terms.
+
 ## 3.1.0
 
 - Prospective scenario scorecard with registered vintages, consistent observed price series, and transparent sample coverage; CLI and MCP query support.

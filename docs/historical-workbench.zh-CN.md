@@ -1,6 +1,6 @@
 # icerx 商品窗口实验室
 
-[English README](historical-workbench.md) · 软件：MIT · 作者：Charlotte Taylor
+[English README](historical-workbench.md) · 软件：MITNC-1.0 · 作者：Charlotte Taylor
 
 这是一套在本地运行的历史研究工具，比较黄金、白银、铂金和布伦特原油在两个等长月份窗口的价格指标、数据缺口与月度变动相关性。它不预测价格，不输出买卖建议，也不将历史相关性解释为因果关系。
 
@@ -62,7 +62,7 @@ curl 'http://127.0.0.1:8000/api/v2/compare.csv?mode=frozen'
 数据来自[世界银行 Pink Sheet 月度历史工作簿](https://www.worldbank.org/en/research/commodity-markets)。
 本地版和导出包含获取时间、源工作簿 SHA-256 与本地派生文件的 SHA-256（如适用），用于
 区分不同版本，而不是证明原始数据点不存在误差。工作簿也列有第三方价格来源；软件采用
-MIT，**不代表上游数据采用 MIT 或已获第三方再分发许可**。产品代码及安装包不附真实价格
+MITNC-1.0，**不代表上游数据采用该许可证 或已获第三方再分发许可**。产品代码及安装包不附真实价格
 工作簿，也不附任何逐月派生数据。首次准备后保存在用户本地，请勿直接提交或再分发数据。
 完整说明见 [DATA.md](../DATA.md)。
 

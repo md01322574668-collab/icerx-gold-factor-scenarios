@@ -2,14 +2,14 @@
 
 # GoldMind
 
-**面向黄金与宏观经济情景的开源研究终端。**
+**面向黄金与宏观经济情景的源码可见的研究终端。**
 
 在本地工作台中探索历史商品区间、五维宏观因子、固定种子的蒙特卡洛情景及双语证据审议。
 
 [![在线演示](https://img.shields.io/badge/Live_demo-Explore_GoldMind-087E8B)](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/)
 [![Verify](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml/badge.svg)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/md01322574668-collab/icerx-gold-factor-scenarios)](https://github.com/md01322574668-collab/icerx-gold-factor-scenarios/releases/latest)
-[![MIT](https://img.shields.io/badge/license-MIT-gold)](../LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](../LICENSE)
 · [English](../README.md)
 
 [在线演示](https://md01322574668-collab.github.io/icerx-gold-factor-scenarios/demo/) · [使用指南](usage.md) · [数据及方法](../DATA.md) · [MCP](mcp-distribution.md)
@@ -99,4 +99,12 @@ flowchart LR
 [使用指南](usage.md) · [历史商品研究工作台](historical-workbench.zh-CN.md) · [数据及方法](../DATA.md)
 · [评分方法](scorecard.md) · [安全规范](../SECURITY.md) · [兼容与迁移](compatibility.md) · [贡献指南](../CONTRIBUTING.md) · [版本记录](../CHANGELOG.md)。
 
-**MIT License** · Charlotte Taylor · icerx
+**MITNC-1.0** · Charlotte Taylor · icerx
+
+## 许可证
+
+本分支中项目版权人拥有的代码与文档，自 2026-12-22 起采用
+[MIT + No Claude（MITNC-1.0）](../LICENSE)，SPDX 自定义标识为
+`LicenseRef-MITNC-1.0`。这是源码可见协议，并非 OSI 认可的开源许可证。
+此前按 MIT 发放的版本保留原有许可权利；历史标签、发行制品、第三方代码、
+依赖许可证及上游数据条款保持不变。独立使用者使用工具的边界以协议第 2(c) 条为准。
