@@ -2,7 +2,7 @@
 
 # GoldMind
 
-**An open research terminal for gold and macroeconomic scenarios.**
+**A research terminal for gold markets, macroeconomic factors and Monte Carlo scenarios. 黄金因子、宏观经济与蒙特卡洛情景研究终端。**
 
 Explore historical commodity windows, five macro research factors, seeded Monte Carlo
 scenarios and bilingual evidence review in a local workspace.
